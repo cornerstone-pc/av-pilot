@@ -1,0 +1,29 @@
+{
+  "name": "av-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "build": "bun build src/plugin.ts --target=node --outfile=com.cornerstone-pc.av-pilot.sdPlugin/bin/plugin.js && streamdeck validate com.cornerstone-pc.av-pilot.sdPlugin --no-update-check",
+    "check": "bun run lint && bun run typecheck && bun run knip && bun run fmt:check && bun run test",
+    "lint": "oxlint --deny-warnings --ignore-pattern 'test/checks/fixtures/**'",
+    "typecheck": "tsc",
+    "knip": "knip --no-progress",
+    "fmt:check": "bun fmt --check --ignore-pattern README.md",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.10.8",
+    "@interfere/landmines": "0.5.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "24.19.5",
+    "knip": "6.58.0",
+    "oxlint": "1.99.0",
+    "typescript": "7.1.2"
+  }
+}

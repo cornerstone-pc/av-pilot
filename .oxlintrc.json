@@ -1,0 +1,96 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "jsPlugins": [
+    {
+      "name": "landmines",
+      "specifier": "@interfere/landmines"
+    }
+  ],
+  "rules": {
+    "landmines/no-comments": [
+      "error",
+      {
+        "publicApi": []
+      }
+    ],
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "mock",
+        "property": "module",
+        "message": "Run a localhost fake of the device in place of a module mock."
+      },
+      {
+        "object": "globalThis",
+        "property": "Bun",
+        "message": "The plugin runs in Node.js. Use a Node.js API."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/src/**"],
+      "rules": {
+        "no-console": "error",
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Bun",
+            "message": "The plugin runs in Node.js. Use a Node.js API."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^bun(:|$)",
+                "message": "The plugin runs in Node.js. Use a Node.js API."
+              },
+              {
+                "group": [
+                  "**/devices/{ptzoptics,x32,spotify}/**",
+                  "!**/devices/{ptzoptics,x32,spotify}/index",
+                  "!**/devices/{ptzoptics,x32,spotify}/index.ts"
+                ],
+                "message": "Import a device module through its index.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/src/devices/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^bun(:|$)",
+                "message": "The plugin runs in Node.js. Use a Node.js API."
+              },
+              {
+                "regex": "^@elgato/streamdeck(/|$)",
+                "message": "A device module does not know Stream Deck. Use the SDK in src/actions/ or src/plugin.ts."
+              },
+              {
+                "regex": "(^|/)(ptzoptics|x32|spotify)(/|$)",
+                "message": "A device module does not import another device module."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
