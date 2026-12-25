@@ -20,10 +20,17 @@ const globalSettingsSchema = z.object({
 
 type DeviceProfilesResult =
   | { ok: true; profiles: DeviceProfile[] }
-  | { ok: false; error: { kind: "invalid-device-profiles"; message: string } };
+  | { ok: false; error: { kind: "invalid-device-profiles"; message: string; summary: string } };
 
 function hasUniqueNames(profiles: DeviceProfile[]): boolean {
   return new Set(profiles.map(({ name }) => name)).size === profiles.length;
+}
+
+function summarize({ issues }: z.ZodError): string {
+  const [issue] = issues;
+  const field = issue?.path[2];
+  const text = issue?.message ?? "Invalid device profiles";
+  return field === undefined ? text : `Check the ${String(field)}: ${text}`;
 }
 
 export function parseDeviceProfiles(globalSettings: unknown): DeviceProfilesResult {
@@ -33,6 +40,10 @@ export function parseDeviceProfiles(globalSettings: unknown): DeviceProfilesResu
   }
   return {
     ok: false,
-    error: { kind: "invalid-device-profiles", message: z.prettifyError(result.error) },
+    error: {
+      kind: "invalid-device-profiles",
+      message: z.prettifyError(result.error),
+      summary: summarize(result.error),
+    },
   };
 }
