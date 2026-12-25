@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Camera Preset</title>
+    <style>
+      body {
+        margin: 12px;
+        background: #2d2d2d;
+        color: #d8d8d8;
+        font: 12px sans-serif;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      select,
+      input {
+        min-width: 0;
+        padding: 4px;
+        border: 0;
+        background: #3d3d3d;
+        color: inherit;
+        font: inherit;
+      }
+      #preset-error {
+        margin: 0 0 8px;
+        color: #ff8a80;
+      }
+    </style>
+  </head>
+  <body>
+    <label>
+      Device
+      <select id="device"></select>
+    </label>
+    <label>
+      Preset
+      <input id="preset" type="number" min="0" max="89" step="1" placeholder="0 to 89" />
+    </label>
+    <p id="preset-error" role="alert"></p>
+    <p id="hold-line" hidden>Hold the key for one second to save.</p>
+    <section id="devices"></section>
+    <script src="../bin/camera-preset-panel.js"></script>
+  </body>
+</html>

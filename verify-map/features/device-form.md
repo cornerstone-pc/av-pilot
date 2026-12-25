@@ -31,7 +31,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- device-
 ## Gotchas
 
 - After a change of the name, a key keeps the old name. The volunteer must pick the device again.
-- No action uses a camera yet, so `add-camera` proves the save only. The plugin opens no connection to port 5678.
+- The plugin connects to a camera only on a press, so `add-camera` proves the save only. The feature `camera-presets` proves the connection.
 
 ### Unverified until a test in the real Stream Deck app
 

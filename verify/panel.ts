@@ -6,6 +6,7 @@ import { assertLoopbackHost, malformedHost } from "./device-host";
 type PanelOptions = {
   browser: Browser;
   pluginFolder: string;
+  pagePath: string;
   panelArguments: string[];
   evidenceFolder: string;
 };
@@ -26,6 +27,7 @@ export type Panel = Awaited<ReturnType<typeof openPanel>>;
 export async function openPanel({
   browser,
   pluginFolder,
+  pagePath,
   panelArguments,
   evidenceFolder,
 }: PanelOptions) {
@@ -33,13 +35,14 @@ export async function openPanel({
   page.setDefaultTimeout(actionLimitMs);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(pathToFileURL(join(pluginFolder, "ui/mute-group.html")).href);
+  await page.goto(pathToFileURL(join(pluginFolder, pagePath)).href);
   const parameters = panelArguments.map((argument) => JSON.stringify(argument)).join(",");
   await page.evaluate(`connectElgatoStreamDeckSocket(${parameters})`);
 
   const devices = page.locator("#devices");
   const keyField = (field: KeyField) => page.getByRole("combobox", { name: field, exact: true });
   const deviceField = (name: string) => devices.getByRole("textbox", { name, exact: true });
+  const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
   const button = (name: string) => devices.getByRole("button", { name, exact: true });
 
   return {
@@ -49,6 +52,14 @@ export async function openPanel({
     async pick(field: KeyField, label: string): Promise<void> {
       await keyField(field).selectOption({ label });
     },
+    preset: (): Promise<string> => presetField.inputValue(),
+    async typePreset(text: string): Promise<void> {
+      await presetField.fill(text);
+      await presetField.press("Tab");
+    },
+    presetError: (): Promise<string> => page.locator("#preset-error").innerText(),
+    showsHoldLine: (): Promise<boolean> =>
+      page.getByText("Hold the key for one second to save.", { exact: true }).isVisible(),
     deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),
     async fillDevice({ type, name, host, port }: DeviceFields): Promise<void> {
       if (type !== undefined) {

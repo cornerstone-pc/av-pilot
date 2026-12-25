@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "scripts": {
-    "build": "bun build src/plugin.ts --target=node --outfile=com.cornerstone-pc.av-pilot.sdPlugin/bin/plugin.js && bun build src/panel/mute-group.ts --target=browser --format=iife --outfile=com.cornerstone-pc.av-pilot.sdPlugin/bin/mute-group-panel.js && streamdeck validate com.cornerstone-pc.av-pilot.sdPlugin --no-update-check",
+    "build": "bun build src/plugin.ts --target=node --outfile=com.cornerstone-pc.av-pilot.sdPlugin/bin/plugin.js && bun build src/panel/mute-group.ts --target=browser --format=iife --outfile=com.cornerstone-pc.av-pilot.sdPlugin/bin/mute-group-panel.js && bun build src/panel/camera-preset.ts --target=browser --format=iife --outfile=com.cornerstone-pc.av-pilot.sdPlugin/bin/camera-preset-panel.js && streamdeck validate com.cornerstone-pc.av-pilot.sdPlugin --no-update-check",
     "check": "bun run lint && bun run typecheck && bun run knip && bun run fmt:check && bun run test",
     "lint": "oxlint --deny-warnings --ignore-pattern 'test/checks/fixtures/**'",
     "typecheck": "tsc && tsc -p src/panel",

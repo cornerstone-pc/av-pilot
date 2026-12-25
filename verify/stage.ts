@@ -2,8 +2,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import type { Cleanup } from "./cleanup";
-import { startSilentConsole, startX32Fake, type DeviceFake } from "./device-fakes";
+import { startCameraFake, startSilentConsole, startX32Fake, type DeviceFake } from "./device-fakes";
 import { openPanel, type Panel } from "./panel";
+import { panelPage, type ActionName } from "./plugin-folder";
 import { startPlugin } from "./plugin-process";
 import { startStreamDeckHost, type StreamDeckHost } from "./stream-deck-host";
 import { waitUntil } from "./wait";
@@ -15,10 +16,15 @@ export type Stage = {
   deck: StreamDeckHost;
   openPanel: () => Promise<Panel>;
   startX32: (name?: string) => ReturnType<typeof startX32Fake>;
+  startCamera: () => ReturnType<typeof startCameraFake>;
   startSilentConsole: () => ReturnType<typeof startSilentConsole>;
 };
 
-export type Journey = { id: string; run: (stage: Stage) => Promise<void> };
+export type Journey = {
+  id: string;
+  action: ActionName;
+  run: (stage: Stage) => Promise<void>;
+};
 
 type JourneyOptions = {
   journey: Journey;
@@ -60,7 +66,7 @@ export async function runJourney({
   }
 
   try {
-    const deck = startStreamDeckHost();
+    const deck = startStreamDeckHost(journey.action);
     cleanup.add(() => deck.stop(join(evidenceFolder, "host-messages.jsonl")));
     const plugin = await startPlugin({
       nodePath,
@@ -84,8 +90,9 @@ export async function runJourney({
     await step("Launch", async () => {
       await waitUntil("the plugin registers", () => deck.isConnected("plugin"));
       deck.placeKey();
-      await waitUntil("the key with no settings shows an alert", () =>
-        deck.receivedSince(0).some(({ event }) => event === "showAlert"),
+      const readySignal = journey.action === "mute-group" ? "showAlert" : "getGlobalSettings";
+      await waitUntil(`the plugin sends ${readySignal}`, () =>
+        deck.receivedSince(0).some(({ event }) => event === readySignal),
       );
       return `plugin pid ${plugin.pid}, host port ${deck.port}`;
     });
@@ -101,6 +108,7 @@ export async function runJourney({
         panel = await openPanel({
           browser,
           pluginFolder: plugin.folder,
+          pagePath: panelPage(journey.action),
           panelArguments: deck.panelArguments(),
           evidenceFolder,
         });
@@ -108,6 +116,7 @@ export async function runJourney({
         return panel;
       },
       startX32: (name = "x32") => addFake(name, startX32Fake),
+      startCamera: () => addFake("camera", startCameraFake),
       startSilentConsole: () => addFake("silent-console", startSilentConsole),
     });
     currentStep = "End";

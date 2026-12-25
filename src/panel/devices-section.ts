@@ -11,6 +11,7 @@ import {
   type DeviceForm,
   type ListedDevice,
 } from "./device-form";
+import { find } from "./find-element";
 import { globalSettingsMessageSchema, pluginMessageSchema } from "./stream-deck-messages";
 
 const template = `
@@ -47,14 +48,6 @@ const template = `
     <button type="button" data-cancel>Cancel</button>
   </form>
 `;
-
-function find<T extends Element>(root: ParentNode, selector: string, type: new () => T): T {
-  const element = root.querySelector(selector);
-  if (!(element instanceof type)) {
-    throw new Error(`The panel has no element ${selector}`);
-  }
-  return element;
-}
 
 export function connectDevicesSection(
   socket: WebSocket,

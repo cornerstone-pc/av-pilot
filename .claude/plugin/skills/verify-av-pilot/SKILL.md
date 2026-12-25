@@ -16,7 +16,7 @@ Read `verify-map/features/README.md` first, then the file of the feature that yo
 
 1. Run `bun install`, then `bun run build`. A run drives the last build, so build again after each change.
 2. Start no server by hand. Each journey starts its own host, plugin, browser, and fakes on free ports, and stops them at the end.
-   The step `Launch` passes when the plugin is registered and the key has answered.
+   The step `Launch` passes when the plugin is registered and has sent its first message.
 
 Two runs can go at the same time, in one worktree or in two.
 

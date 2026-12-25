@@ -1,7 +1,10 @@
 import { openSilentUdpServer } from "../test/fakes/clients";
+import { startPtzOpticsServer } from "../test/fakes/ptzoptics-server";
 import { startX32Server } from "../test/fakes/x32-server";
 
 export type DeviceFake = { packetLog: () => object[]; stop: () => Promise<void> };
+
+export type CameraFake = Awaited<ReturnType<typeof startCameraFake>>;
 
 export type X32Fake = Awaited<ReturnType<typeof startX32Fake>>;
 
@@ -33,6 +36,27 @@ export async function startX32Fake() {
         decoded,
       })),
     stop: () => server.stop(),
+  };
+}
+
+export async function startCameraFake() {
+  const server = await startPtzOpticsServer();
+  let stopped: Promise<void> | undefined;
+
+  return {
+    port: server.tcpPort,
+    packets: (): string[] =>
+      server
+        .log()
+        .map((entry) => (entry.transport === "http" ? entry.url : entry.raw.toString("hex"))),
+    state: () => server.state(),
+    packetLog: () =>
+      server
+        .log()
+        .map((entry) =>
+          entry.transport === "http" ? entry : { ...entry, raw: entry.raw.toString("hex") },
+        ),
+    stop: (): Promise<void> => (stopped ??= server.stop()),
   };
 }
 

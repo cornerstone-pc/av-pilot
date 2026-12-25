@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import type { ServerWebSocket } from "bun";
 import { z } from "zod";
 import { loopbackHost } from "./device-host";
-import { manifest } from "./plugin-folder";
+import { actionId, manifest, type ActionName } from "./plugin-folder";
 
 const incomingSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("registerPlugin"), uuid: z.string() }),
@@ -18,6 +18,7 @@ const incomingSchema = z.discriminatedUnion("event", [
     payload: z.object({ state: z.int() }),
   }),
   z.object({ event: z.literal("showAlert"), context: z.string() }),
+  z.object({ event: z.literal("showOk"), context: z.string() }),
 ]);
 
 type IncomingMessage = z.infer<typeof incomingSchema>;
@@ -29,11 +30,7 @@ type LogEntry =
   | { atMs: number; from: Client; to: "host"; message: IncomingMessage; raw: unknown }
   | { atMs: number; from: "host"; to: Client; raw: object };
 
-const key = {
-  action: `${manifest.UUID}.mute-group`,
-  context: "key-1",
-  device: "deck-1",
-};
+const deckId = "deck-1";
 
 const applicationInfo = JSON.stringify({
   application: {
@@ -45,13 +42,14 @@ const applicationInfo = JSON.stringify({
   },
   colors: {},
   devicePixelRatio: 2,
-  devices: [{ id: key.device, name: "Deck", size: { columns: 5, rows: 3 }, type: 0 }],
+  devices: [{ id: deckId, name: "Deck", size: { columns: 5, rows: 3 }, type: 0 }],
   plugin: { uuid: manifest.UUID, version: manifest.Version },
 });
 
 export type StreamDeckHost = ReturnType<typeof startStreamDeckHost>;
 
-export function startStreamDeckHost() {
+export function startStreamDeckHost(action: ActionName) {
+  const key = { action: actionId(action), context: "key-1", device: deckId };
   const log: LogEntry[] = [];
   const clients = new Map<Client, Socket>();
   let globalSettings: Json = {};
@@ -121,6 +119,7 @@ export function startStreamDeckHost() {
         keyState = message.payload.state;
         return;
       case "showAlert":
+      case "showOk":
         return;
     }
   }
@@ -190,6 +189,8 @@ export function startStreamDeckHost() {
     receivedSince: (mark: number): IncomingMessage[] =>
       log.slice(mark).flatMap((entry) => (entry.to === "host" ? [entry.message] : [])),
     placeKey: (): void => sendKeyEvent("willAppear"),
+    holdKey: (): void => sendKeyEvent("keyDown"),
+    releaseKey: (): void => sendKeyEvent("keyUp"),
     pressKey(): void {
       sendKeyEvent("keyDown");
       sendKeyEvent("keyUp");
