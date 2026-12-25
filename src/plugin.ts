@@ -1,6 +1,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { MuteGroupAction } from "./actions/mute-group";
 import { parseDeviceProfiles } from "./config/devices";
+import { saveDevices, type SaveDevicesPort } from "./config/save-devices";
 
 const logger = streamDeck.logger.createScope("Devices");
 const muteGroupAction = new MuteGroupAction();
@@ -15,6 +16,21 @@ function applyDeviceProfiles(globalSettings: unknown): void {
   }
 }
 
+const saveDevicesPort: SaveDevicesPort = {
+  readSettings: () => streamDeck.settings.getGlobalSettings(),
+  async writeSettings(settings) {
+    await streamDeck.settings.setGlobalSettings(settings);
+    applyDeviceProfiles(settings);
+  },
+  answer: (reply) => streamDeck.ui.sendToPropertyInspector(reply),
+};
+
+streamDeck.ui.onSendToPlugin(
+  ({ payload }) =>
+    void saveDevices(payload, saveDevicesPort).catch((error: unknown) =>
+      logger.error("Device profiles not saved", error),
+    ),
+);
 streamDeck.settings.onDidReceiveGlobalSettings(({ settings }) => applyDeviceProfiles(settings));
 streamDeck.actions.registerAction(muteGroupAction);
 

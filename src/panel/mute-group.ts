@@ -1,14 +1,11 @@
 import { z } from "zod";
 import { parseMuteGroupSettings } from "../actions/mute-group-settings";
 import { deviceOptions } from "./device-options";
+import { connectDevicesSection } from "./devices-section";
+import { globalSettingsMessageSchema } from "./stream-deck-messages";
 
 const actionInfoSchema = z.object({
   action: z.string(),
-  payload: z.object({ settings: z.unknown() }),
-});
-
-const globalSettingsMessageSchema = z.object({
-  event: z.literal("didReceiveGlobalSettings"),
   payload: z.object({ settings: z.unknown() }),
 });
 
@@ -51,6 +48,7 @@ function connectElgatoStreamDeckSocket(
 
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const send = (message: object): void => socket.send(JSON.stringify(message));
+  connectDevicesSection(socket, { action, context: uuid });
 
   socket.addEventListener("open", () => {
     send({ event: registerEvent, uuid });
@@ -64,14 +62,17 @@ function connectElgatoStreamDeckSocket(
     }
   });
 
-  document.addEventListener("change", () => {
+  const saveSettings = (): void => {
     const settings = {
       device: deviceSelect.value,
       group: Number(groupSelect.value),
       mode: modeSelect.value,
     };
     send({ event: "setSettings", action, context: uuid, payload: settings });
-  });
+  };
+  for (const select of [deviceSelect, groupSelect, modeSelect]) {
+    select.addEventListener("change", saveSettings);
+  }
 }
 
 Object.assign(globalThis, { connectElgatoStreamDeckSocket });
