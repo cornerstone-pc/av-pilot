@@ -17,15 +17,18 @@ Never commit it. A bug or a small change goes to `avp:fix`, not to a plan.
 4. Settle each open question with a run against the localhost fakes in `test/fakes/`, or with the documents of the device.
    Ask Brian only a product call that no run can settle.
 5. Write `.scratch/<feature>/PLAN.md` in the shape below. One PR is one small vertical slice with its own evidence.
+   Give a shared panel part, or a change to the verify harness itself, its own section, apart from a Stream Deck action.
+   The journeys and the feature file of an action stay with the action.
 
 ## The shape
 
-Open the file with the outcome and a list of the PRs in the order they land. Then write one section per PR:
+Open the file with the outcome and a list of the PRs in the order they land. Then write one section per PR.
+The slug of a section is one to three lowercase words with hyphens, for example `x32-client`. It is not a number.
 
 ```markdown
-## PR-<n>: <type(scope): subject>
+## <slug>: <type(scope): subject>
 
-- Depends on: none, or the PR ids that this code builds on
+- Depends on: none, or the slugs that this code builds on
 - Change: what the volunteer can do after the merge
 - Out of scope: what a reader can expect here but does not get
 - Proof: each user action, and the exact packet, device state, or key state that shows it works
