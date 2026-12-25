@@ -6,6 +6,7 @@
   "Author": "Cornerstone Presbyterian Church",
   "Description": "Controls PTZOptics cameras, the Behringer X32 mixer, and Spotify from Stream Deck.",
   "Category": "AV Pilot",
+  "CategoryIcon": "imgs/category",
   "Icon": "imgs/plugin",
   "CodePath": "bin/plugin.js",
   "SDKVersion": 3,
