@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseSettings, type SettingsResult } from "./parse-settings";
 
 const muteGroupSettingsSchema = z.object({
   device: z.string().min(1),
@@ -8,17 +9,8 @@ const muteGroupSettingsSchema = z.object({
 
 export type MuteGroupSettings = z.infer<typeof muteGroupSettingsSchema>;
 
-export type MuteGroupSettingsResult =
-  | { ok: true; settings: MuteGroupSettings }
-  | { ok: false; error: { kind: "invalid-settings"; message: string } };
+export type MuteGroupSettingsResult = SettingsResult<MuteGroupSettings>;
 
 export function parseMuteGroupSettings(settings: unknown): MuteGroupSettingsResult {
-  const result = muteGroupSettingsSchema.safeParse(settings);
-  if (result.success) {
-    return { ok: true, settings: result.data };
-  }
-  return {
-    ok: false,
-    error: { kind: "invalid-settings", message: z.prettifyError(result.error) },
-  };
+  return parseSettings(muteGroupSettingsSchema, settings);
 }

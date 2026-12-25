@@ -26,6 +26,7 @@ async function saveRejected(deck: StreamDeckHost, panel: Panel, error: RegExp): 
 export const deviceFormJourneys: Journey[] = [
   {
     id: "add",
+    action: "mute-group",
     async run({ deck, step, startX32, openPanel }) {
       const x32 = await startX32();
       const panel = await openPanel();
@@ -43,6 +44,7 @@ export const deviceFormJourneys: Journey[] = [
   },
   {
     id: "add-camera",
+    action: "mute-group",
     async run({ deck, step, openPanel }) {
       const panel = await openPanel();
       await step("Add a PTZOptics camera with the default port", async () => {
@@ -71,6 +73,7 @@ export const deviceFormJourneys: Journey[] = [
   },
   {
     id: "bad-host",
+    action: "mute-group",
     async run({ deck, step, startX32, openPanel }) {
       const x32 = await startX32();
       const panel = await openPanel();
@@ -87,6 +90,7 @@ export const deviceFormJourneys: Journey[] = [
   },
   {
     id: "duplicate-name",
+    action: "mute-group",
     async run({ deck, step, startX32, openPanel }) {
       const x32 = await startX32();
       const panel = await openPanel();
@@ -102,6 +106,7 @@ export const deviceFormJourneys: Journey[] = [
   },
   {
     id: "edit",
+    action: "mute-group",
     async run(stage) {
       const { deck, step, startX32, openPanel } = stage;
       const firstX32 = await startX32("x32-first");
@@ -137,6 +142,7 @@ export const deviceFormJourneys: Journey[] = [
   },
   {
     id: "remove",
+    action: "mute-group",
     async run(stage) {
       const { deck, step, startX32, openPanel } = stage;
       const x32 = await startX32();

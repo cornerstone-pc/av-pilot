@@ -38,6 +38,7 @@ async function changeAtConsole({ deck }: Stage, x32: X32Fake, state: 0 | 1): Pro
 export const muteGroupJourneys: Journey[] = [
   {
     id: "mute",
+    action: "mute-group",
     async run(stage) {
       const { deck, step } = stage;
       const x32 = await setUpKey(stage, "Mute");
@@ -47,6 +48,7 @@ export const muteGroupJourneys: Journey[] = [
   },
   {
     id: "unmute",
+    action: "mute-group",
     async run(stage) {
       const { deck, step } = stage;
       const x32 = await setUpKey(stage, "Unmute");
@@ -56,6 +58,7 @@ export const muteGroupJourneys: Journey[] = [
   },
   {
     id: "toggle",
+    action: "mute-group",
     async run(stage) {
       const { deck, step } = stage;
       const x32 = await setUpKey(stage, "Toggle");
@@ -65,6 +68,7 @@ export const muteGroupJourneys: Journey[] = [
   },
   {
     id: "console-change",
+    action: "mute-group",
     async run(stage) {
       const x32 = await setUpKey(stage, "Mute");
       await stage.step("Mute the group at the console", () => changeAtConsole(stage, x32, 1));
@@ -73,6 +77,7 @@ export const muteGroupJourneys: Journey[] = [
   },
   {
     id: "panel-reopen",
+    action: "mute-group",
     async run(stage) {
       await setUpKey(stage, "Toggle");
       await stage.step("Close the panel and open it again", async () => {
@@ -92,6 +97,7 @@ export const muteGroupJourneys: Journey[] = [
   },
   {
     id: "no-device",
+    action: "mute-group",
     async run(stage) {
       const x32 = await stage.startX32();
       await stage.step("Press a key that has no device", async () => {
@@ -103,6 +109,7 @@ export const muteGroupJourneys: Journey[] = [
   },
   {
     id: "silent-console",
+    action: "mute-group",
     async run(stage) {
       const silent = await stage.startSilentConsole();
       const panel = await stage.openPanel();

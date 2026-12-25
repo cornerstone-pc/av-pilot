@@ -1,16 +1,22 @@
 import streamDeck from "@elgato/streamdeck";
+import { RecallPresetAction, SavePresetAction } from "./actions/camera-preset";
 import { MuteGroupAction } from "./actions/mute-group";
 import { parseDeviceProfiles } from "./config/devices";
 import { saveDevices, type SaveDevicesPort } from "./config/save-devices";
 
 const logger = streamDeck.logger.createScope("Devices");
 const muteGroupAction = new MuteGroupAction();
+const recallPresetAction = new RecallPresetAction();
+const savePresetAction = new SavePresetAction();
 
 function applyDeviceProfiles(globalSettings: unknown): void {
   const result = parseDeviceProfiles(globalSettings);
   if (result.ok) {
     logger.info("Device profiles loaded", { count: result.profiles.length });
     void muteGroupAction.setProfiles(result.profiles.filter((profile) => profile.kind === "x32"));
+    const cameras = result.profiles.filter((profile) => profile.kind === "ptzoptics");
+    recallPresetAction.setProfiles(cameras);
+    savePresetAction.setProfiles(cameras);
   } else {
     logger.error("Device profiles rejected", result.error);
   }
@@ -33,6 +39,8 @@ streamDeck.ui.onSendToPlugin(
 );
 streamDeck.settings.onDidReceiveGlobalSettings(({ settings }) => applyDeviceProfiles(settings));
 streamDeck.actions.registerAction(muteGroupAction);
+streamDeck.actions.registerAction(recallPresetAction);
+streamDeck.actions.registerAction(savePresetAction);
 
 await streamDeck.connect();
 applyDeviceProfiles(await streamDeck.settings.getGlobalSettings());

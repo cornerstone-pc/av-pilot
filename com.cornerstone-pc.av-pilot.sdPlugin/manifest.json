@@ -44,6 +44,32 @@
           "Image": "imgs/actions/mute-group/muted"
         }
       ]
+    },
+    {
+      "Name": "Recall Preset",
+      "UUID": "com.cornerstone-pc.av-pilot.recall-preset",
+      "Icon": "imgs/actions/recall-preset/icon",
+      "Tooltip": "Moves a PTZOptics camera to a saved preset.",
+      "PropertyInspectorPath": "ui/camera-preset.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/recall-preset/key"
+        }
+      ]
+    },
+    {
+      "Name": "Save Preset",
+      "UUID": "com.cornerstone-pc.av-pilot.save-preset",
+      "Icon": "imgs/actions/save-preset/icon",
+      "Tooltip": "Hold the key for one second to save the camera position as a preset.",
+      "PropertyInspectorPath": "ui/camera-preset.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/save-preset/key"
+        }
+      ]
     }
   ]
 }
