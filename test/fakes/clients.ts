@@ -29,6 +29,21 @@ export async function openUdpClient(port: number) {
   };
 }
 
+export async function openSilentUdpServer() {
+  const socket = createSocket("udp4");
+  socket.bind(0, host);
+  await once(socket, "listening");
+
+  return {
+    port: socket.address().port,
+    async close(): Promise<void> {
+      const closed = once(socket, "close");
+      socket.close();
+      await closed;
+    },
+  };
+}
+
 export async function openTcpClient(port: number) {
   const socket = connect(port, host);
   let received = Buffer.alloc(0);
