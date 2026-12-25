@@ -11,15 +11,18 @@ rebases a pushed branch, or pushes with force.
 
 ## Before you start
 
-1. Find the main checkout, which is the first line of `git worktree list`. Read `.scratch/<feature>/PLAN.md` there.
+1. Find the main checkout, which is the first line of `git worktree list`. Run `git fetch origin` and fast-forward main there.
+   Read this file and each `avp` `SKILL.md` of the run from disk there, because the loaded copy can be old.
+   Read `.scratch/<feature>/PLAN.md` there.
    If the file does not exist, or Brian gave no go on it, stop and tell Brian.
-2. Run `git fetch origin`, then `gh pr list --state all --head <feature>-pr-<n>` for each section.
+2. Run `gh pr list --state all --head <feature>-<slug>` for each section.
    Skip a section that has an open or a merged PR.
-3. Take the other sections in order. A section waits until Brian merges each PR that its Depends on line names.
+3. A section is ready when its Depends on line is none, or Brian merged each PR that the line names.
+   Ready sections can run at the same time, each in its own worktree. Each other section waits.
 
 ## Each section
 
-1. In the main checkout, run `git worktree add --no-track -b <feature>-pr-<n> ../av-pilot-<feature>-pr-<n> origin/main`.
+1. In the main checkout, run `git worktree add --no-track -b <feature>-<slug> ../av-pilot-<feature>-<slug> origin/main`.
    Work only in that worktree. Run `bun install` there.
 2. Read `AGENTS.md`. Build the Change line test-first, against the localhost fakes in `test/fakes/`.
    If a fake lacks a command that the section needs, add the command to that fake.
