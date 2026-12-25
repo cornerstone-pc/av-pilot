@@ -1,5 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true
+  },
   "plugins": ["typescript", "unicorn", "oxc"],
   "jsPlugins": [
     {
@@ -21,6 +24,7 @@
       }
     ],
     "typescript/no-explicit-any": "error",
+    "typescript/switch-exhaustiveness-check": "error",
     "no-restricted-properties": [
       "error",
       {

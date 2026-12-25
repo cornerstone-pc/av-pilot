@@ -48,4 +48,7 @@ One run does one round, then stops. Brian merges and resolves each thread. Nobod
 
 ## The end
 
+If a mistake repeated, do the steps of "The repeated mistake" in [`../build/SKILL.md`](../build/SKILL.md).
+A cause that an earlier round on this PR fixed counts too.
+
 Give Brian the PR URL, each item with its action and commit, the state of the checks, and each stop with its cause.
