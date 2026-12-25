@@ -8,7 +8,7 @@ import {
   toMuteState,
 } from "../../src/actions/mute-group-keys";
 import { createX32Client, type OscMessage } from "../../src/devices/x32";
-import { openUdpClient } from "../fakes/clients";
+import { openSilentUdpServer, openUdpClient } from "../fakes/clients";
 import { startX32Server } from "../fakes/x32-server";
 
 type Server = Awaited<ReturnType<typeof startX32Server>>;
@@ -79,6 +79,7 @@ describe("createMuteGroupKeys", () => {
   let keys: ReturnType<typeof createMuteGroupKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: MuteGroupFailure[];
+  let silentServers: Awaited<ReturnType<typeof openSilentUdpServer>>[];
 
   function createKeys() {
     return createMuteGroupKeys(
@@ -91,7 +92,7 @@ describe("createMuteGroupKeys", () => {
     );
   }
 
-  function profile({ port }: Server, name = "X32") {
+  function profile({ port }: { port: number }, name = "X32") {
     return { kind: "x32", name, host, port } as const;
   }
 
@@ -112,6 +113,7 @@ describe("createMuteGroupKeys", () => {
   beforeEach(async () => {
     clients = [];
     failures = [];
+    silentServers = [];
     server = await startX32Server();
     keys = createKeys();
     await keys.setProfiles([profile(server)]);
@@ -120,6 +122,7 @@ describe("createMuteGroupKeys", () => {
   afterEach(async () => {
     await Promise.all(clients.map((client) => client.close()));
     await server.stop();
+    await Promise.all(silentServers.map((silent) => silent.close()));
   });
 
   it("shows the state of the console when a key appears", async () => {
@@ -222,9 +225,9 @@ describe("createMuteGroupKeys", () => {
   });
 
   it("shows the alert when the console does not answer", async () => {
-    const stopped = await startX32Server();
-    await stopped.stop();
-    await keys.setProfiles([profile(stopped)]);
+    const silent = await openSilentUdpServer();
+    silentServers.push(silent);
+    await keys.setProfiles([profile(silent)]);
     const key = recordKey();
     await keys.show("key", key.port, mute);
     await keys.press(key.port, mute);
