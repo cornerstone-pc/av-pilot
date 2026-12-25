@@ -25,5 +25,25 @@
       "MinimumVersion": "10"
     }
   ],
-  "Actions": []
+  "Actions": [
+    {
+      "Name": "Set Mute Group",
+      "UUID": "com.cornerstone-pc.av-pilot.mute-group",
+      "Icon": "imgs/actions/mute-group/icon",
+      "Tooltip": "Mutes, unmutes, or toggles a mute group of the X32.",
+      "PropertyInspectorPath": "ui/mute-group.html",
+      "Controllers": ["Keypad"],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Name": "Live",
+          "Image": "imgs/actions/mute-group/live"
+        },
+        {
+          "Name": "Muted",
+          "Image": "imgs/actions/mute-group/muted"
+        }
+      ]
+    }
+  ]
 }

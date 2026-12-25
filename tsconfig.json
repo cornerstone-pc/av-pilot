@@ -12,5 +12,5 @@
     "noEmit": true
   },
   "include": ["src", "test"],
-  "exclude": ["test/checks/fixtures"]
+  "exclude": ["test/checks/fixtures", "src/panel"]
 }
