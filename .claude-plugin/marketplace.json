@@ -1,0 +1,12 @@
+{
+  "name": "avp-local",
+  "description": "The Claude Code marketplace of the av-pilot repo.",
+  "owner": { "name": "Brian Kwon" },
+  "plugins": [
+    {
+      "name": "avp",
+      "source": "./.claude/plugin",
+      "description": "The skills that know the flow and the check of the av-pilot repo."
+    }
+  ]
+}

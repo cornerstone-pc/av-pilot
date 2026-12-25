@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "avp-local": {
+      "source": {
+        "source": "directory",
+        "path": "./"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "avp@avp-local": true
+  }
+}
