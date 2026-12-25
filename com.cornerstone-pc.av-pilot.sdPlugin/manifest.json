@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.cornerstone-pc.av-pilot",
+  "Name": "AV Pilot",
+  "Version": "0.1.0.0",
+  "Author": "Cornerstone Presbyterian Church",
+  "Description": "Controls PTZOptics cameras, the Behringer X32 mixer, and Spotify from Stream Deck.",
+  "Category": "AV Pilot",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "Nodejs": {
+    "Version": "24"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": []
+}

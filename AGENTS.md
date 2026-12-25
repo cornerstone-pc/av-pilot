@@ -1,0 +1,3 @@
+- Never merge a pull request. Brian squash-merges each one.
+- Never commit with `--no-verify`.
+- Never send an untested command to the live church cameras or the X32 during a service.
