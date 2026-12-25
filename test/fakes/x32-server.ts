@@ -259,6 +259,12 @@ export async function startX32Server({
     }
   }
 
+  function packetsTo(address: string): ReceivedPacket[] {
+    return packets.filter(
+      ({ decoded }) => decoded.kind === "message" && decoded.address === address,
+    );
+  }
+
   function readNumber(args: readonly OscArgument[] | undefined, address: string): number {
     const value = args?.[0]?.value;
     if (typeof value !== "number") {
@@ -294,6 +300,14 @@ export async function startX32Server({
   return {
     port: socket.address().port,
     packets: (): readonly ReceivedPacket[] => [...packets],
+    async waitForPackets(address: string, count: number): Promise<readonly ReceivedPacket[]> {
+      let matches = packetsTo(address);
+      while (matches.length < count) {
+        await once(socket, "message");
+        matches = packetsTo(address);
+      }
+      return matches;
+    },
     faderWrites: (): readonly FaderWrite[] => [...faderWrites],
     storedArguments: (address: string): readonly OscArgument[] | undefined =>
       parameters.get(address),
