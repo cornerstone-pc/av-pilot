@@ -135,7 +135,7 @@ function readNibbles(bytes: Buffer): number {
 
 function encodeNibbles(value: number): Buffer {
   const digits = (value & 0xffff).toString(16).padStart(4, "0");
-  return Buffer.from([...digits].map((digit) => Number.parseInt(digit, 16)));
+  return Buffer.from(Array.from(digits, (digit) => Number.parseInt(digit, 16)));
 }
 
 function decodeViscaDrive(parameters: Buffer): ViscaCommand {
@@ -294,6 +294,9 @@ function decodeHttp(method: string, url: string): HttpCommand {
   if (method !== "GET" || pathname !== "/cgi-bin/ptzctrl.cgi" || query !== "ptzcmd") {
     return unknownCommand;
   }
+  if (action === undefined) {
+    return unknownCommand;
+  }
   switch (action) {
     case "poscall":
       return decodeHttpPreset("preset-recall", first);
@@ -433,7 +436,19 @@ function runVisca(state: CameraState, command: ViscaCommand): Buffer[] {
       return [inquiryReply(Buffer.from([state.focusMode === "auto" ? 0x02 : 0x03]))];
     case "preset-inquiry":
       return [inquiryReply(Buffer.from([state.lastPreset ?? 0]))];
-    default:
+    case "power":
+    case "preset-recall":
+    case "preset-set":
+    case "home":
+    case "pan-tilt-drive":
+    case "pan-tilt-stop":
+    case "pan-tilt-absolute":
+    case "zoom-drive":
+    case "zoom-stop":
+    case "zoom-direct":
+    case "focus-mode":
+    case "focus-drive":
+    case "focus-stop":
       if (!canExecute(state, command)) {
         return [notExecutable];
       }

@@ -30,5 +30,6 @@ If no test goes red on the bug, stop. Tell Brian what you tried. A bug that only
 
 ## The end
 
-1. Run `git worktree remove ../av-pilot-fix-<slug>` in the main checkout when the PR is green.
-2. Give Brian the PR URL, the root cause, and the state of the checks.
+1. If a mistake repeated, do the steps of "The repeated mistake" in [`../build/SKILL.md`](../build/SKILL.md).
+2. Run `git worktree remove ../av-pilot-fix-<slug>` in the main checkout when the PR is green.
+3. Give Brian the PR URL, the root cause, and the state of the checks.

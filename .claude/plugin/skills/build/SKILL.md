@@ -27,7 +27,10 @@ rebases a pushed branch, or pushes with force.
 4. Commit with a plain `git commit`. The hook must pass.
 5. Do the skill `avp:verify` on the Proof line. If it fails, fix the cause and start again at step 3.
    A second failure for the same reason stops the section. Tell Brian the cause.
-6. Open the PR as the next section shows.
+6. This step applies when the section adds or changes a Stream Deck action and the skill `verify-av-pilot` exists.
+   If its feature map differs from the code, run the pstack skill `maintain-verification-skill`.
+   Commit its corrections to this branch.
+7. Open the PR as the next section shows.
 
 ## The PR
 
@@ -44,7 +47,27 @@ rebases a pushed branch, or pushes with force.
 3. Run `gh pr create --base main --head <branch> --title "<type(scope): subject>" --body-file <body file>`.
 4. Run `gh pr checks <PR number> --watch`. If the job `check` is red, follow the checks step of `avp:babysit`.
 
+## The repeated mistake
+
+`avp:fix` and `avp:babysit` use these steps too. A mistake repeats when one of these happens in one run:
+
+- a second failed verify for one cause
+- a second red check for one cause
+- a review comment that repeats an earlier one
+
+1. Run the pstack skill `correct` on the mistake.
+2. Land the result as a type, a lint rule, or a test, in a separate `avp:fix` PR. Prose is not a result.
+
+## The pstack skills
+
+The `Skill` tool refuses these skills. Read `skills/<name>/SKILL.md` in the install path of pstack, and follow it.
+`~/.claude/plugins/installed_plugins.json` gives that path.
+If pstack is not installed, tell Brian which skill did not run and why. Never skip the step silently.
+
 ## The end
 
-1. Run `git worktree remove ../av-pilot-<branch>` in the main checkout for each green PR.
-2. Give Brian each PR URL, each stopped section with its cause, and each section that waits for a merge.
+1. If a mistake repeated, do the steps of "The repeated mistake".
+2. After the last section of the plan, run the pstack skill `reflect`. Give Brian its proposals.
+   Change no skill before Brian approves.
+3. Run `git worktree remove ../av-pilot-<branch>` in the main checkout for each green PR.
+4. Give Brian each PR URL, each stopped section with its cause, and each section that waits for a merge.

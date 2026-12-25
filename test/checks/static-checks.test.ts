@@ -18,13 +18,12 @@ describe("oxlint", () => {
   it("rejects each fixture that breaks a rule and accepts the others", () => {
     const { status, stdout } = run("oxlint", ["--deny-warnings", "--format=json", fixtures]);
     const { diagnostics } = lintReportSchema.parse(JSON.parse(stdout));
-    const violations = diagnostics.map(({ code, filename }) => [
-      relative(fixtures, join(root, filename)),
-      code,
-    ]);
+    const violations = diagnostics
+      .toSorted((left, right) => left.filename.localeCompare(right.filename))
+      .map(({ code, filename }) => [relative(fixtures, join(root, filename)), code]);
 
     expect(status).toBe(1);
-    expect(violations.toSorted()).toEqual([
+    expect(violations).toEqual([
       ["src/actions/device-internals.ts", "eslint(no-restricted-imports)"],
       ["src/block-comment.ts", "landmines(no-comments)"],
       ["src/bun-global-property.ts", "eslint(no-restricted-properties)"],
@@ -40,9 +39,47 @@ describe("oxlint", () => {
       ["src/doc-comment.ts", "landmines(no-comments)"],
       ["src/explicit-any.ts", "typescript(no-explicit-any)"],
       ["src/line-comment.ts", "landmines(no-comments)"],
+      ["src/switch-default-hides-member.ts", "typescript(switch-exhaustiveness-check)"],
+      ["src/switch-missing-member.ts", "typescript(switch-exhaustiveness-check)"],
       ["src/type-cast.ts", "typescript(consistent-type-assertions)"],
       ["test/module-mock.ts", "eslint(no-restricted-properties)"],
     ]);
+  });
+});
+
+describe("knip", () => {
+  it("rejects an unused file, an unused export, and an unused dependency", () => {
+    const { status, stdout } = run("knip", [
+      "--no-progress",
+      "--reporter=compact",
+      `--directory=${join(fixtures, "knip")}`,
+    ]);
+
+    expect(status).toBe(1);
+    expect(stdout).toContain("Unused files (1)\nunused-file.ts");
+    expect(stdout).toContain("Unused dependencies (1)\npackage.json: zod");
+    expect(stdout).toContain("Unused exports (1)\nports.ts: unusedPort");
+  });
+});
+
+describe("fmt:check", () => {
+  function checkFormat(input: string) {
+    const args = ["run", "fmt:check", "--stdin-filepath=src/example.ts"];
+    return spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", input }).status;
+  }
+
+  const lineOf100Columns = `export const name = "${"a".repeat(77)}";\n`;
+  const lineOf101Columns = `export const name = "${"a".repeat(78)}";\n`;
+
+  it.each([
+    ["single quotes", "export const host = '192.0.2.10';\n"],
+    ["a line over 100 columns", lineOf101Columns],
+  ])("rejects %s", (_case, input) => {
+    expect(checkFormat(input)).toBe(1);
+  });
+
+  it("accepts a line of 100 columns", () => {
+    expect(checkFormat(lineOf100Columns)).toBe(0);
   });
 });
 
