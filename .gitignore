@@ -1,5 +1,6 @@
 node_modules/
 .scratch/
+dist/
 *.sdPlugin/bin/
 *.sdPlugin/logs/
 *.streamDeckPlugin
