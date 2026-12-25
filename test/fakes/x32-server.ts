@@ -7,13 +7,17 @@ type OscArgument =
 type DecodedPacket =
   { kind: "message"; address: string; args: OscArgument[] } | { kind: "malformed" };
 
-type ReceivedPacket = { raw: Buffer; decoded: DecodedPacket; receivedAtMs: number };
+export type ReceivedPacket = { raw: Buffer; decoded: DecodedPacket; receivedAtMs: number };
 
 type FaderWrite = { address: string; level: number; receivedAtMs: number };
 
 type Subscriber = { client: RemoteInfo; expiresAtMs: number };
 
-type X32ServerOptions = { port?: number; now?: () => number };
+type X32ServerOptions = {
+  port?: number;
+  now?: () => number;
+  onPacket?: (packet: ReceivedPacket) => void;
+};
 
 const host = "127.0.0.1";
 const consoleModel = "X32";
@@ -177,6 +181,7 @@ function isSameClient(left: RemoteInfo, right: RemoteInfo): boolean {
 export async function startX32Server({
   port = 0,
   now = () => performance.now(),
+  onPacket,
 }: X32ServerOptions = {}) {
   const socket = createSocket("udp4");
   let parameters = createParameters();
@@ -283,7 +288,9 @@ export async function startX32Server({
   socket.on("message", (raw, client) => {
     const receivedAtMs = now();
     const decoded = decodePacket(raw);
-    packets.push({ raw, decoded, receivedAtMs });
+    const packet = { raw, decoded, receivedAtMs };
+    packets.push(packet);
+    onPacket?.(packet);
     if (decoded.kind === "malformed") {
       return;
     }

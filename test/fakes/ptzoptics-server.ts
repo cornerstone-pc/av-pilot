@@ -46,7 +46,7 @@ type UnknownCommand = { kind: "unknown" };
 type HttpCommand = CameraCommand | UnknownCommand;
 type ViscaCommand = HttpCommand | CameraInquiry;
 
-type LogEntry =
+export type LogEntry =
   | { transport: "tcp" | "udp"; raw: Buffer; command: ViscaCommand; receivedAtMs: number }
   | { transport: "http"; method: string; url: string; command: HttpCommand; receivedAtMs: number };
 
@@ -66,7 +66,12 @@ type CameraState = {
     { kind: "stopped" } | { kind: "moving"; direction: FocusDirection; speed: LensSpeed };
 };
 
-type PtzOpticsServerOptions = { tcpPort?: number; udpPort?: number; httpPort?: number };
+type PtzOpticsServerOptions = {
+  tcpPort?: number;
+  udpPort?: number;
+  httpPort?: number;
+  onPacket?: (entry: LogEntry) => void;
+};
 
 const host = "127.0.0.1";
 const terminator = 0xff;
@@ -468,14 +473,20 @@ export async function startPtzOpticsServer({
   tcpPort = 0,
   udpPort = 0,
   httpPort = 0,
+  onPacket,
 }: PtzOpticsServerOptions = {}) {
   let state = createCameraState();
   let log: LogEntry[] = [];
   const connections = new Set<Socket>();
 
+  function record(entry: LogEntry): void {
+    log.push(entry);
+    onPacket?.(entry);
+  }
+
   function handleFrame(transport: "tcp" | "udp", raw: Buffer): Buffer[] {
     const command = decodeVisca(raw);
-    log.push({ transport, raw, command, receivedAtMs: performance.now() });
+    record({ transport, raw, command, receivedAtMs: performance.now() });
     return runVisca(state, command);
   }
 
@@ -504,7 +515,7 @@ export async function startPtzOpticsServer({
 
   const httpServer = createHttpServer(({ method = "", url = "" }, response) => {
     const command = decodeHttp(method, url);
-    log.push({ transport: "http", method, url, command, receivedAtMs: performance.now() });
+    record({ transport: "http", method, url, command, receivedAtMs: performance.now() });
     if (command.kind === "unknown") {
       response.writeHead(400).end();
       return;

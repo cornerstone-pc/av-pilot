@@ -13,7 +13,8 @@
     "knip": "knip --no-progress",
     "fmt:check": "bun fmt --check --ignore-pattern README.md",
     "test": "bun test",
-    "verify": "bun verify/main.ts"
+    "verify": "bun verify/main.ts",
+    "fakes": "bun verify/fakes.ts"
   },
   "dependencies": {
     "@elgato/streamdeck": "^3.0.9",
