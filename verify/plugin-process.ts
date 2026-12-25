@@ -1,0 +1,45 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync } from "node:fs";
+import { cp, mkdtemp, open, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { pluginFolder } from "./plugin-folder";
+
+type PluginOptions = { nodePath: string; pluginArguments: string[]; evidenceFolder: string };
+
+const stopLimitMs = 3000;
+
+export async function startPlugin({ nodePath, pluginArguments, evidenceFolder }: PluginOptions) {
+  const runFolder = await mkdtemp(join(tmpdir(), "av-pilot-verify-"));
+  const folder = join(runFolder, basename(pluginFolder));
+  const logs = join(folder, "logs");
+  await cp(pluginFolder, folder, {
+    recursive: true,
+    filter: (source) => source !== join(pluginFolder, "logs"),
+  });
+  const output = await open(join(evidenceFolder, "plugin-output.txt"), "w");
+  const child = spawn(nodePath, ["bin/plugin.js", ...pluginArguments], {
+    cwd: folder,
+    stdio: ["ignore", output.fd, output.fd],
+  });
+  const exited = once(child, "exit");
+  await once(child, "spawn");
+
+  return {
+    folder,
+    pid: child.pid,
+    isRunning: (): boolean => child.exitCode === null && child.signalCode === null,
+    async stop(): Promise<void> {
+      child.kill();
+      const killTimer = setTimeout(() => child.kill("SIGKILL"), stopLimitMs);
+      await exited;
+      clearTimeout(killTimer);
+      await output.close();
+      if (existsSync(logs)) {
+        await cp(logs, join(evidenceFolder, "plugin-logs"), { recursive: true });
+      }
+      await rm(runFolder, { recursive: true });
+    },
+  };
+}

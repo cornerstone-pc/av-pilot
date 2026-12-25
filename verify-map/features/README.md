@@ -1,0 +1,28 @@
+# AV Pilot verification map
+
+This folder holds one recipe per feature of the plugin. Read this file first. Then read the file of the feature that you prove.
+
+## Baseline
+
+- Run `bun run build` in the worktree of the change. Then run `bun run verify -- doctor`. Each line must start with `ok`.
+- Each journey starts from an empty state: no device, and one key with no settings on the deck.
+- Each journey starts its own plugin, stand-in host, panel, and device fakes on free ports. Two runs can go at the same time.
+
+## Rules of a recipe
+
+- A step uses the control that the volunteer uses, by its label. No step writes the settings directly.
+- A key press is the `keyDown` and `keyUp` message that the Stream Deck app sends.
+- A proof is the packet at the fake, the state of the fake, and the message at the host. A screenshot alone is no proof.
+- A device host is always `127.0.0.1`. The harness refuses each other host.
+- A failed journey is a failed proof. Never weaken a journey to make it pass.
+
+## The shape of a feature file
+
+Each file has four sections, in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with bun run verify`, and `Gotchas`.
+`Sub-features` lists each journey id. `Gotchas` ends with the two `Unverified` lists, which the harness prints after each run.
+A test compares the journey ids of each file with the harness.
+
+## Features
+
+- [Set Mute Group](./mute-group.md) covers the three modes, the live state, and the alerts of the key.
+- [Device setup form](./device-form.md) covers the add, the edit, the removal, and the errors of a device.

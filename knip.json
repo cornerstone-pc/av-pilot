@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": ["src/plugin.ts", "src/panel/mute-group.ts", "test/**/*.test.ts"],
-  "project": ["src/**/*.ts", "test/**/*.ts", "!test/checks/fixtures/**"]
+  "project": ["src/**/*.ts", "test/**/*.ts", "verify/**/*.ts", "!test/checks/fixtures/**"]
 }

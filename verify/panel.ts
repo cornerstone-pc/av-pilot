@@ -1,0 +1,82 @@
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { Browser } from "playwright";
+import { assertLoopbackHost, malformedHost } from "./device-host";
+
+type PanelOptions = {
+  browser: Browser;
+  pluginFolder: string;
+  panelArguments: string[];
+  evidenceFolder: string;
+};
+
+type DeviceFields = {
+  type?: "X32 mixer" | "PTZOptics camera";
+  name?: string;
+  host?: string;
+  port?: number;
+};
+
+type KeyField = "Device" | "Group" | "Mode";
+
+const actionLimitMs = 5000;
+
+export type Panel = Awaited<ReturnType<typeof openPanel>>;
+
+export async function openPanel({
+  browser,
+  pluginFolder,
+  panelArguments,
+  evidenceFolder,
+}: PanelOptions) {
+  const page = await browser.newPage({ viewport: { width: 400, height: 620 } });
+  page.setDefaultTimeout(actionLimitMs);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(pathToFileURL(join(pluginFolder, "ui/mute-group.html")).href);
+  const parameters = panelArguments.map((argument) => JSON.stringify(argument)).join(",");
+  await page.evaluate(`connectElgatoStreamDeckSocket(${parameters})`);
+
+  const devices = page.locator("#devices");
+  const keyField = (field: KeyField) => page.getByRole("combobox", { name: field, exact: true });
+  const deviceField = (name: string) => devices.getByRole("textbox", { name, exact: true });
+  const button = (name: string) => devices.getByRole("button", { name, exact: true });
+
+  return {
+    problem: (): string | undefined => errors[0],
+    selected: (field: KeyField): Promise<string> =>
+      keyField(field).locator("option:checked").innerText(),
+    async pick(field: KeyField, label: string): Promise<void> {
+      await keyField(field).selectOption({ label });
+    },
+    deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),
+    async fillDevice({ type, name, host, port }: DeviceFields): Promise<void> {
+      if (type !== undefined) {
+        await devices.getByRole("combobox", { name: "Type", exact: true }).selectOption(type);
+      }
+      if (name !== undefined) {
+        await deviceField("Name").fill(name);
+      }
+      if (host !== undefined) {
+        assertLoopbackHost(host);
+        await deviceField("Host").fill(host);
+      }
+      if (port !== undefined) {
+        await devices.getByRole("spinbutton", { name: "Port", exact: true }).fill(String(port));
+      }
+    },
+    fillMalformedHost: (): Promise<void> => deviceField("Host").fill(malformedHost),
+    save: (): Promise<void> => button("Save").click(),
+    cancel: (): Promise<void> => button("Cancel").click(),
+    edit: (name: string): Promise<void> => button(`Edit ${name}`).click(),
+    remove: (name: string): Promise<void> => button(`Remove ${name}`).click(),
+    listedDevices: (): Promise<string[]> => devices.locator("li span").allInnerTexts(),
+    formTitle: (): Promise<string> => devices.locator("[data-title]").innerText(),
+    formName: (): Promise<string> => deviceField("Name").inputValue(),
+    formError: (): Promise<string> => devices.getByRole("alert").innerText(),
+    async screenshot(name: string): Promise<void> {
+      await page.screenshot({ path: join(evidenceFolder, `panel-${name}.png`), fullPage: true });
+    },
+    close: (): Promise<void> => page.close(),
+  };
+}
