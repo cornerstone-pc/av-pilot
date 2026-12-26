@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { X32Fake } from "../device-fakes";
 import type { Panel } from "../panel";
 import type { Journey, Stage } from "../stage";
 import type { StreamDeckHost } from "../stream-deck-host";
@@ -71,6 +72,14 @@ async function pressToOk(deck: StreamDeckHost): Promise<void> {
   assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
 }
 
+async function pressToFaderHalf(deck: StreamDeckHost, x32: X32Fake): Promise<string> {
+  await pressToOk(deck);
+  await waitUntil("the X32 gets the packet", () => x32.writesSince(0).length > 0);
+  assert.deepEqual(x32.writesSince(0), [faderHalfPacket], "The packets at the X32 differ");
+  assert.equal(x32.faderLevel(faderAddress), nearestStepToHalf, "The level differs");
+  return `showOk, packet ${faderHalfPacket}, the fader is at ${nearestStepToHalf}`;
+}
+
 export const rawOscJourneys: Journey[] = [
   {
     id: "float",
@@ -78,13 +87,7 @@ export const rawOscJourneys: Journey[] = [
     async run(stage) {
       const x32 = await stage.startX32();
       await configureMessage(stage, x32.port, faderHalf);
-      await stage.step("Press the key", async () => {
-        await pressToOk(stage.deck);
-        await waitUntil("the X32 gets the packet", () => x32.writesSince(0).length > 0);
-        assert.deepEqual(x32.writesSince(0), [faderHalfPacket], "The packets at the X32 differ");
-        assert.equal(x32.faderLevel(faderAddress), nearestStepToHalf, "The level differs");
-        return `showOk, packet ${faderHalfPacket}, the fader is at ${nearestStepToHalf}`;
-      });
+      await stage.step("Press the key", () => pressToFaderHalf(stage.deck, x32));
     },
   },
   {
@@ -201,6 +204,16 @@ export const rawOscJourneys: Journey[] = [
         await pressToOk(stage.deck);
         return "showOk, and no showAlert";
       });
+    },
+  },
+  {
+    id: "multi-action",
+    action: "raw-osc",
+    isInMultiAction: true,
+    async run(stage) {
+      const x32 = await stage.startX32();
+      await configureMessage(stage, x32.port, faderHalf);
+      await stage.step("Press the Multi Action", () => pressToFaderHalf(stage.deck, x32));
     },
   },
 ];

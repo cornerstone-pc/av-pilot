@@ -11,6 +11,7 @@ A key mutes, unmutes, or toggles one strip of the X32: a channel, an aux input, 
 - `panel-reopen` shows the saved choices when the panel opens again.
 - `no-device` shows an alert on a key with no device.
 - `silent-console` shows an alert when the console does not answer.
+- `multi-action` unmutes the strip on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -29,6 +30,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mute-ch
 - **Panel reopen.** Pick the choices, close the panel, and open it again. Run `bun run verify -- mute-channel/panel-reopen`. The panel shows the saved device, strip, and mode.
 - **No device.** Press a key that has no device. Run `bun run verify -- mute-channel/no-device`. The host gets `showAlert` and no `setState`. The fake gets no packet.
 - **Silent console.** Pick a console that does not answer, then press the key. Run `bun run verify -- mute-channel/silent-console`. The host gets `showAlert` and no `setState`.
+- **Multi Action.** Put the action in a Multi Action, pick `Unmute`, mute Aux In 5 at the console, and press the Multi Action. Run `bun run verify -- mute-channel/multi-action`. The press sends one packet with int 1. The strip is live, and the host gets `setState` 0.
 
 ## Gotchas
 
@@ -42,7 +44,6 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mute-ch
 
 - The app shows the action `Mute Channel` in the list, with its icon.
 - The key shows the Live icon, the Muted icon, and the alert icon on the hardware.
-- A press inside a Multi Action.
 
 ### Unverified until a church-booth smoke test
 

@@ -228,4 +228,23 @@ export const fadeFaderJourneys: Journey[] = [
       });
     },
   },
+  {
+    id: "multi-action",
+    action: "fade-fader",
+    isInMultiAction: true,
+    async run(stage) {
+      const { deck, step } = stage;
+      const x32 = await stage.startX32();
+      await configureFade(stage, { port: x32.port, fade: musicUp });
+      await step("Press the Multi Action", async () => {
+        const mark = deck.mark();
+        await pressToOk(stage);
+        const level = x32.faderLevel(faderAddress);
+        assert.ok(level < zeroDbLevel / 2, `The fader is at ${level} at the OK mark`);
+        await waitForLevel(x32, zeroDbLevel);
+        assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
+        return `showOk with the fader at ${level}, then the fader is at ${zeroDbLevel}`;
+      });
+    },
+  },
 ];
