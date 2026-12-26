@@ -34,6 +34,8 @@ type Authorization = {
 
 type RefreshGrant = { clientId: string; scope: string };
 
+type AccessGrant = { expiresAtMs: number; scope: string };
+
 type SpotifyServerOptions = {
   port?: number;
   now?: () => number;
@@ -72,6 +74,11 @@ const codeFormSchema = z.object({
   redirect_uri: z.string(),
   client_id: z.string(),
   code_verifier: z.string(),
+});
+
+const pageQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  offset: z.coerce.number().int().nonnegative().default(0),
 });
 
 const refreshFormSchema = z.object({ refresh_token: z.string(), client_id: z.string() });
@@ -132,7 +139,7 @@ export async function startSpotifyServer({
   let requests: ReceivedRequest[] = [];
   let playback: Playback | null = null;
   const authorizations = new Map<string, Authorization>();
-  const accessTokenExpiries = new Map<string, number>();
+  const accessGrants = new Map<string, AccessGrant>();
   const refreshGrants = new Map<string, RefreshGrant>();
 
   function authorize(query: URLSearchParams): Reply {
@@ -162,7 +169,7 @@ export async function startSpotifyServer({
 
   function issueAccessToken(scope: string) {
     const accessToken = randomUUID();
-    accessTokenExpiries.set(accessToken, now() + accessTokenSeconds * 1000);
+    accessGrants.set(accessToken, { expiresAtMs: now() + accessTokenSeconds * 1000, scope });
     return {
       access_token: accessToken,
       token_type: "Bearer",
@@ -309,13 +316,20 @@ export async function startSpotifyServer({
     };
   }
 
-  function listPlaylistItems(playlistId: string | undefined): Reply {
+  function listPlaylistItems(playlistId: string | undefined, query: URLSearchParams): Reply {
+    const page = pageQuerySchema.safeParse(Object.fromEntries(query));
+    if (!page.success) {
+      return apiError(400, "Invalid limit or offset");
+    }
     const playlist = playlists.find(({ id }) => id === playlistId);
     if (playlist === undefined) {
       return apiError(404, "Resource not found");
     }
-    const items = playlist.tracks.map((track) => ({ item: encodeTrack(track) }));
-    return { status: 200, body: { total: items.length, items } };
+    const { limit, offset } = page.data;
+    const items = playlist.tracks
+      .slice(offset, offset + limit)
+      .map((track) => ({ item: encodeTrack(track) }));
+    return { status: 200, body: { total: playlist.tracks.length, items } };
   }
 
   function answerApiRequest(route: string, query: URLSearchParams, body: string): Reply {
@@ -331,14 +345,14 @@ export async function startSpotifyServer({
         return { status: 200, body: { devices: conditions.devices.map(encodeDevice) } };
       default: {
         const playlistRoute = /^GET \/v1\/playlists\/([^/]+)\/items$/.exec(route);
-        return playlistRoute === null ? notFound : listPlaylistItems(playlistRoute[1]);
+        return playlistRoute === null ? notFound : listPlaylistItems(playlistRoute[1], query);
       }
     }
   }
 
   function refuseApiRequest(authorization: string | undefined, receivedAtMs: number): Reply | null {
     const accessToken = authorization?.replace(/^Bearer /, "") ?? "";
-    const expiresAtMs = accessTokenExpiries.get(accessToken);
+    const expiresAtMs = accessGrants.get(accessToken)?.expiresAtMs;
     if (expiresAtMs === undefined || expiresAtMs <= receivedAtMs) {
       return apiError(401, "The access token expired");
     }
@@ -392,6 +406,7 @@ export async function startSpotifyServer({
     url: `http://${host}:${listeningPort}`,
     requests: (): readonly ReceivedRequest[] => [...requests],
     playback: (): Readonly<Playback> | null => playback,
+    grantedScope: (accessToken: string): string | undefined => accessGrants.get(accessToken)?.scope,
     setConditions(changes: Partial<Conditions>): void {
       conditions = { ...conditions, ...changes };
     },
@@ -403,7 +418,7 @@ export async function startSpotifyServer({
       requests = [];
       playback = null;
       authorizations.clear();
-      accessTokenExpiries.clear();
+      accessGrants.clear();
       refreshGrants.clear();
     },
     async stop(): Promise<void> {

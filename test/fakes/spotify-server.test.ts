@@ -128,6 +128,8 @@ describe("startSpotifyServer", () => {
       });
 
       const { access_token } = grantSchema.parse(grant);
+      expect(server.grantedScope(access_token)).toBe(scope);
+      expect(server.grantedScope("other")).toBeUndefined();
       expect((await callApi(access_token, "GET", "/me/player")).status).toBe(200);
     });
 
@@ -385,6 +387,45 @@ describe("startSpotifyServer", () => {
         ],
       });
     });
+
+    it("gives 20 songs by default and the page that the query asks for", async () => {
+      const page = z.object({
+        total: z.number(),
+        items: z.array(z.object({ item: z.object({ uri: z.string() }) })),
+      });
+      const tracks = Array.from({ length: 30 }, (_, index) => ({
+        uri: `spotify:track:${index}`,
+        name: `Song ${index}`,
+        durationMs: 1000,
+      }));
+      const paged = await startSpotifyServer({
+        now: () => clockMs,
+        playlists: [{ id: "long", tracks }],
+      });
+      await server.stop();
+      server = paged;
+      token = (await connect()).access_token;
+
+      const first = page.parse(await (await callApi(token, "GET", "/playlists/long/items")).json());
+      const last = page.parse(
+        await (await callApi(token, "GET", "/playlists/long/items?limit=50&offset=28")).json(),
+      );
+
+      expect(first).toMatchObject({ total: 30, items: { length: 20 } });
+      expect(last).toEqual({
+        total: 30,
+        items: [{ item: { uri: "spotify:track:28" } }, { item: { uri: "spotify:track:29" } }],
+      });
+    });
+
+    it.each(["limit=51", "limit=0", "offset=-1"])(
+      "answers 400 to a page with %s",
+      async (query) => {
+        expect((await callApi(token, "GET", `/playlists/offering/items?${query}`)).status).toBe(
+          400,
+        );
+      },
+    );
 
     it.each(["/playlists/other/items", "/me/other"])("answers 404 to %s", async (path) => {
       expect((await callApi(token, "GET", path)).status).toBe(404);
