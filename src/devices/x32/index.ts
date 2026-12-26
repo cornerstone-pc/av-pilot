@@ -2,6 +2,7 @@ import { z } from "zod";
 import { deviceName, networkHost, networkPort } from "../profile-fields";
 
 export { createX32Client } from "./client";
+export { faderLevelFromDb } from "./fader";
 export type { OscMessage } from "./osc";
 
 export const x32ProfileSchema = z.object({
