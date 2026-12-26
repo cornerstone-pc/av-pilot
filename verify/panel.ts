@@ -20,13 +20,21 @@ type DeviceFields = {
   clientId?: string;
 };
 
-type KeyField = "Device" | "Group" | "Strip" | "Mode";
+type KeyField = "Device" | "Group" | "Strip" | "Mode" | "Playback device";
 
 type FadeField = "Level (dB)" | "Duration (s)";
+
+type SongField = "Playlist link" | "Track link" | "Start time";
 
 type ArgumentType = "None" | "Int" | "Float" | "Text";
 
 const actionLimitMs = 5000;
+
+const songErrorLines: Record<SongField, string> = {
+  "Playlist link": "#playlist-error",
+  "Track link": "#track-error",
+  "Start time": "#start-time-error",
+};
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
 
@@ -60,6 +68,7 @@ export async function openPanel({
     page.getByRole("combobox", { name: `Argument ${number} type`, exact: true });
   const argumentValue = (number: number) =>
     page.getByRole("textbox", { name: `Argument ${number} value`, exact: true });
+  const songField = (field: SongField) => page.getByRole("textbox", { name: field, exact: true });
   const button = (name: string) => devices.getByRole("button", { name, exact: true });
 
   return {
@@ -100,6 +109,15 @@ export async function openPanel({
     },
     argumentError: (number: number): Promise<string> =>
       page.locator(`#argument-${number}-error`).innerText(),
+    songText: (field: SongField): Promise<string> => songField(field).inputValue(),
+    async typeSongText(field: SongField, text: string): Promise<void> {
+      await songField(field).fill(text);
+      await songField(field).press("Tab");
+    },
+    songError: (field: SongField): Promise<string> =>
+      page.locator(songErrorLines[field]).innerText(),
+    playbackDeviceOptions: (): Promise<string[]> =>
+      keyField("Playback device").locator("option").allInnerTexts(),
     showsHoldLine: (): Promise<boolean> =>
       page.getByText("Hold the key for one second to save.", { exact: true }).isVisible(),
     deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),

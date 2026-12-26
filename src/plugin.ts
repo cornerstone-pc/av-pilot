@@ -3,13 +3,19 @@ import { RecallPresetAction, SavePresetAction } from "./actions/camera-preset";
 import { FadeFaderAction } from "./actions/fade-fader";
 import { MuteChannelAction } from "./actions/mute-channel";
 import { MuteGroupAction } from "./actions/mute-group";
+import { PlayAtTimestampAction } from "./actions/play-at-timestamp";
 import { RawOscAction } from "./actions/raw-osc";
 import { parseDeviceProfiles } from "./config/devices";
 import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
 import { createSpotifyClients } from "./config/spotify-clients";
 import { readSpotifyHosts } from "./config/spotify-hosts";
-import { spotifyRequestSchema } from "./config/spotify-messages";
+import {
+  playbackDevicesRequestSchema,
+  spotifyRequestSchema,
+  type PlaybackDevicesRequest,
+} from "./config/spotify-messages";
+import { readPlaybackDevices } from "./config/spotify-playback-devices";
 import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
@@ -49,6 +55,14 @@ const spotifySignIn = createSpotifySignIn({
   sendStatus: (status) => streamDeck.ui.sendToPropertyInspector(status),
   reportFailure: (error) => spotifyLogger.error("Spotify sign-in failed", error),
 });
+const playAtTimestampAction = new PlayAtTimestampAction(
+  spotifyClients,
+  () => void spotifySignIn.publishStatus().catch(logPanelFailure),
+);
+
+function logPanelFailure(error: unknown): void {
+  spotifyLogger.error("Panel request failed", error);
+}
 
 function applyDeviceProfiles(globalSettings: unknown): void {
   const result = parseDeviceProfiles(globalSettings);
@@ -82,12 +96,22 @@ async function savePanelDevices(payload: unknown): Promise<void> {
   await spotifySignIn.publishStatus();
 }
 
+async function sendPlaybackDevices(request: PlaybackDevicesRequest): Promise<void> {
+  await streamDeck.ui.sendToPropertyInspector(
+    await readPlaybackDevices(request, {
+      clients: spotifyClients,
+      reportFailure: (error) => spotifyLogger.error("Playback devices not listed", error),
+    }),
+  );
+}
+
 streamDeck.ui.onSendToPlugin(({ payload }) => {
   const request = spotifyRequestSchema.safeParse(payload);
+  const devicesRequest = playbackDevicesRequestSchema.safeParse(payload);
   if (request.success) {
-    void spotifySignIn
-      .answer(request.data)
-      .catch((error: unknown) => spotifyLogger.error("Panel request failed", error));
+    void spotifySignIn.answer(request.data).catch(logPanelFailure);
+  } else if (devicesRequest.success) {
+    void sendPlaybackDevices(devicesRequest.data).catch(logPanelFailure);
   } else {
     void savePanelDevices(payload).catch((error: unknown) =>
       logger.error("Device profiles not saved", error),
@@ -99,6 +123,7 @@ streamDeck.actions.registerAction(muteGroupAction);
 streamDeck.actions.registerAction(muteChannelAction);
 streamDeck.actions.registerAction(fadeFaderAction);
 streamDeck.actions.registerAction(rawOscAction);
+streamDeck.actions.registerAction(playAtTimestampAction);
 streamDeck.actions.registerAction(recallPresetAction);
 streamDeck.actions.registerAction(savePresetAction);
 

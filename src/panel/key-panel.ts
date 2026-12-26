@@ -12,6 +12,7 @@ const actionInfoSchema = z.object({
 type KeyPanelOptions = {
   deviceKind: DeviceKind;
   fields: HTMLElement[];
+  connectFields?: (socket: WebSocket, sender: { action: string; context: string }) => void;
   showKey: (key: { action: string; settings: unknown }) => string;
   readSettings: (device: string) => object | undefined;
 };
@@ -19,6 +20,7 @@ type KeyPanelOptions = {
 export function connectKeyPanel({
   deviceKind,
   fields,
+  connectFields,
   showKey,
   readSettings,
 }: KeyPanelOptions): void {
@@ -54,6 +56,7 @@ export function connectKeyPanel({
       send({ event: "getGlobalSettings", context: uuid });
     });
     connectDevicesSection(socket, { action, context: uuid });
+    connectFields?.(socket, { action, context: uuid });
 
     socket.addEventListener("message", ({ data }) => {
       const message = globalSettingsMessageSchema.safeParse(JSON.parse(data));

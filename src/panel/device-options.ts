@@ -5,10 +5,10 @@ const listedDevicesSchema = z.object({
   devices: z.array(z.object({ kind: z.string(), name: deviceName })),
 });
 
-export type DeviceKind = "x32" | "ptzoptics";
+export type DeviceKind = "x32" | "ptzoptics" | "spotify";
 type DeviceOption = { value: string; label: string; isDisabled: boolean };
 
-const kindNames = { x32: "X32", ptzoptics: "PTZOptics" } as const;
+const kindNames = { x32: "X32", ptzoptics: "PTZOptics", spotify: "Spotify" } as const;
 
 export function deviceOptions(
   globalSettings: unknown,

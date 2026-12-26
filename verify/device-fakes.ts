@@ -2,6 +2,7 @@ import { openSilentUdpServer } from "../test/fakes/clients";
 import { startPtzOpticsServer } from "../test/fakes/ptzoptics-server";
 import { startSpotifyServer } from "../test/fakes/spotify-server";
 import { startX32Server } from "../test/fakes/x32-server";
+import { playlists } from "./fakes";
 
 export type DeviceFake = { packetLog: () => object[]; stop: () => Promise<void> };
 
@@ -67,11 +68,28 @@ export async function startCameraFake() {
 }
 
 export async function startSpotifyFake() {
-  const server = await startSpotifyServer();
+  const server = await startSpotifyServer({
+    playlists,
+    conditions: {
+      devices: [
+        { id: "booth-mac", name: "Booth Mac", isActive: true },
+        { id: "lobby-mac", name: "Lobby Mac", isActive: false },
+      ],
+    },
+  });
 
   return {
     url: server.url,
     requests: (): string[] => server.requests().map(({ method, url }) => `${method} ${url}`),
+    playRequests: () =>
+      server
+        .requests()
+        .filter(({ method, url }) => method === "PUT" && url.startsWith("/v1/me/player/play"))
+        .map(({ url, body }) => ({ url, body })),
+    playback: () => server.playback(),
+    setConditions: (changes: Parameters<typeof server.setConditions>[0]): void =>
+      server.setConditions(changes),
+    endSignIns: (): void => server.reset(),
     packetLog: () => [...server.requests()],
     stop: () => server.stop(),
   };

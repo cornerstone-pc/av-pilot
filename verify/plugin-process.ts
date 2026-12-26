@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, open, rm } from "node:fs/promises";
+import { cp, mkdtemp, open, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pluginFolder } from "./plugin-folder";
@@ -45,6 +45,11 @@ export async function startPlugin({
     folder,
     pid: child.pid,
     isRunning: (): boolean => child.exitCode === null && child.signalCode === null,
+    async readLog(): Promise<string> {
+      const files = await readdir(logs);
+      const texts = await Promise.all(files.map((name) => readFile(join(logs, name), "utf8")));
+      return texts.join("");
+    },
     async stop(): Promise<void> {
       child.kill();
       const killTimer = setTimeout(() => child.kill("SIGKILL"), stopLimitMs);

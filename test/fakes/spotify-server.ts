@@ -9,7 +9,7 @@ type Track = { uri: string; name: string; durationMs: number };
 
 type Playlist = { id: string; tracks: Track[] };
 
-type Device = { id: string; name: string; isActive: boolean };
+type Device = { id: string | null; name: string; isActive: boolean };
 
 type Conditions = {
   devices: Device[];
