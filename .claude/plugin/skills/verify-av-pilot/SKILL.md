@@ -18,7 +18,8 @@ Read `verify-map/features/README.md` first, then the file of the feature that yo
 2. Start no server by hand. Each journey starts its own host, plugin, browser, and fakes on free ports, and stops them at the end.
    The step `Launch` passes when the plugin is registered and has sent its first message.
 
-Two runs can go at the same time, in one worktree or in two.
+Two runs can go at the same time, in one worktree or in two, unless both sign in to Spotify.
+The sign-in callback uses the fixed port 43821. Run the features `spotify-sign-in`, `play-at-timestamp`, and `play-pause` one after the other.
 
 ## Doctor
 

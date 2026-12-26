@@ -28,8 +28,10 @@ rebases a pushed branch, or pushes with force.
    If a fake lacks a command that the section needs, add the command to that fake.
 3. Run `bun run check` and `bun run build`. Both must pass.
 4. Commit with a plain `git commit`. The hook must pass.
+   If a subagent made the commit, check its trailer before the push. It must name the model of the attribution rule of this session.
 5. Do the skill `avp:verify` on the Proof line. If it fails, fix the cause and start again at step 3.
    A second failure for the same reason stops the section. Tell Brian the cause.
+   A run refuses an evidence folder that is not empty. Give a review run after a subagent the folder `evidence/review/<feature>`.
 6. This step applies when the section adds or changes a Stream Deck action and the skill `verify-av-pilot` exists.
    If its feature map differs from the code, run the pstack skill `maintain-verification-skill`.
    Commit its corrections to this branch.
