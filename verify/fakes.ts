@@ -28,6 +28,7 @@ export const playlists = [
     tracks: [
       { uri: "spotify:track:OfferingSong0000000001", name: "Offering Song 1", durationMs: 240_000 },
       { uri: "spotify:track:OfferingSong0000000002", name: "Offering Song 2", durationMs: 180_000 },
+      { uri: "spotify:track:OfferingSong0000000003", name: "Offering Song 3", durationMs: 200_000 },
     ],
   },
   {

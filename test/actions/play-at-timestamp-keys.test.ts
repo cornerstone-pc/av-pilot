@@ -3,6 +3,7 @@ import {
   createPlayAtTimestampKeys,
   type PlayAtTimestampFailure,
 } from "../../src/actions/play-at-timestamp-keys";
+import type { PlayAtTimestampSettings } from "../../src/actions/play-at-timestamp-settings";
 import { createSpotifyClients } from "../../src/config/spotify-clients";
 import { createSpotifyClient } from "../../src/devices/spotify";
 import { recordCameraKey } from "../fakes/camera-key";
@@ -20,14 +21,35 @@ const secondSong = {
   name: "Offering Song 2",
   durationMs: 180_000,
 };
+const thirdSong = {
+  uri: "spotify:track:OfferingSong0000000003",
+  name: "Offering Song 3",
+  durationMs: 200_000,
+};
+const podcastEpisode = {
+  uri: "spotify:episode:OfferingTalk0000000001",
+  name: "Offering Talk 1",
+  durationMs: 900_000,
+};
 const settings = {
   device: "Spotify",
   playlistUri,
   trackUri: secondSong.uri,
   positionMs: 75_000,
 };
+const randomSettings: PlayAtTimestampSettings = {
+  device: "Spotify",
+  playlistUri,
+  songChoice: "random-song",
+  startTimesMs: { [secondSong.uri]: 45_000 },
+};
 const boothMac = { id: "booth-mac", name: "Booth Mac", isActive: true };
 const lobbyMac = { id: "lobby-mac", name: "Lobby Mac", isActive: false };
+
+type PressOptions = {
+  clients?: ReturnType<typeof createSpotifyClients>;
+  random?: () => number;
+};
 
 describe("createPlayAtTimestampKeys", () => {
   let server: Awaited<ReturnType<typeof startSpotifyServer>>;
@@ -37,11 +59,12 @@ describe("createPlayAtTimestampKeys", () => {
 
   async function press(
     keySettings: unknown,
-    clients = spotify.clients,
+    { clients = spotify.clients, random }: PressOptions = {},
   ): Promise<("ok" | "alert")[]> {
     const key = recordCameraKey();
     const keys = createPlayAtTimestampKeys({
       clients,
+      random,
       reportFailure: (failure) => failures.push(failure),
       reportSignedOut() {
         signedOutReports += 1;
@@ -104,6 +127,83 @@ describe("createPlayAtTimestampKeys", () => {
     expect(playRequests()).toMatchObject([{ url: "/v1/me/player/play?device_id=lobby-mac" }]);
   });
 
+  describe("with a random song", () => {
+    const offering = "OfferingPlaylist000001";
+
+    beforeEach(async () => {
+      server.setPlaylistTracks(offering, [firstSong, secondSong, thirdSong]);
+      await spotify.signIn();
+    });
+
+    it.each([
+      [0, firstSong.uri, 0],
+      [0.5, secondSong.uri, 45_000],
+      [0.999, thirdSong.uri, 0],
+    ])("picks with %d the song %s at %d ms", async (picked, uri, positionMs) => {
+      expect(await press(randomSettings, { random: () => picked })).toEqual(["ok"]);
+
+      expect(playRequests()).toEqual([
+        {
+          url: "/v1/me/player/play",
+          body: { context_uri: playlistUri, offset: { uri }, position_ms: positionMs },
+        },
+      ]);
+      expect(failures).toEqual([]);
+    });
+
+    it("plays on the chosen playback device", async () => {
+      expect(await press({ ...randomSettings, playbackDeviceId: "lobby-mac" })).toEqual(["ok"]);
+
+      expect(playRequests()).toMatchObject([{ url: "/v1/me/player/play?device_id=lobby-mac" }]);
+    });
+
+    it("reads the playlist at each press", async () => {
+      server.setPlaylistTracks(offering, [firstSong]);
+      await press(randomSettings, { random: () => 0.999 });
+      server.setPlaylistTracks(offering, [firstSong, thirdSong]);
+      await press(randomSettings, { random: () => 0.999 });
+
+      expect(playRequests().map(({ body }) => body.offset.uri)).toEqual([
+        firstSong.uri,
+        thirdSong.uri,
+      ]);
+    });
+
+    it("never picks a podcast episode", async () => {
+      server.setPlaylistTracks(offering, [firstSong, podcastEpisode]);
+
+      expect(await press(randomSettings, { random: () => 0.999 })).toEqual(["ok"]);
+
+      expect(server.playback()?.track).toEqual(firstSong);
+    });
+
+    it("shows the alert when the playlist has no song", async () => {
+      server.setPlaylistTracks(offering, [podcastEpisode]);
+
+      expect(await press(randomSettings)).toEqual(["alert"]);
+
+      expect(failures).toEqual([{ error: { kind: "no-songs" }, settings: randomSettings }]);
+      expect(playRequests()).toEqual([]);
+    });
+
+    it("shows the alert when Spotify does not know the playlist", async () => {
+      const other = { ...randomSettings, playlistUri: "spotify:playlist:RemovedPlaylist0000001" };
+
+      expect(await press(other)).toEqual(["alert"]);
+
+      expect(failures).toMatchObject([{ error: { kind: "not-found" } }]);
+    });
+
+    it("reports a sign-in that ended", async () => {
+      server.reset();
+
+      expect(await press(randomSettings)).toEqual(["alert"]);
+
+      expect(failures).toMatchObject([{ error: { kind: "sign-in-ended" } }]);
+      expect(signedOutReports).toBe(1);
+    });
+  });
+
   it.each([
     ["no active device", { devices: [lobbyMac] }, { kind: "no-active-device" }],
     [
@@ -162,7 +262,7 @@ describe("createPlayAtTimestampKeys", () => {
     );
     clients.setProfiles([{ kind: "spotify", name: "Spotify", clientId: "booth-client" }]);
 
-    expect(await press(settings, clients)).toEqual(["alert"]);
+    expect(await press(settings, { clients })).toEqual(["alert"]);
 
     expect(failures).toEqual([
       { error: { kind: "failed", reason: "Error: No settings" }, settings },

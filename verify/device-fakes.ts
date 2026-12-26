@@ -96,6 +96,8 @@ export async function startSpotifyFake() {
       server.setPlayback(playback),
     setConditions: (changes: Parameters<typeof server.setConditions>[0]): void =>
       server.setConditions(changes),
+    setPlaylistTracks: (...change: Parameters<typeof server.setPlaylistTracks>): void =>
+      server.setPlaylistTracks(...change),
     endSignIns: (): void => server.reset(),
     packetLog: () => [...server.requests()],
     stop: () => server.stop(),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   formatStartTime,
   linkOf,
+  parseSongStartTime,
   parseSpotifyLink,
   parseStartTime,
 } from "../../src/panel/playback-fields";
@@ -70,6 +71,25 @@ describe("parseStartTime", () => {
       expect(parseStartTime(text)).toBeUndefined();
     },
   );
+});
+
+describe("parseSongStartTime", () => {
+  it.each([
+    ["", 180_000, 0],
+    ["", 0, 0],
+    ["0:45", 180_000, 45_000],
+    ["2:59", 180_000, 179_000],
+  ])("reads %j for a song of %d ms", (text, durationMs, positionMs) => {
+    expect(parseSongStartTime(text, durationMs)).toEqual({ ok: true, positionMs });
+  });
+
+  it.each([
+    ["3:00", "Type a start time before the end of the song at 3:00."],
+    ["9:59", "Type a start time before the end of the song at 3:00."],
+    ["1:75", "Type a start time such as 1:15, or leave it empty."],
+  ])("rejects %j for a song of 3:00", (text, message) => {
+    expect(parseSongStartTime(text, 180_000)).toEqual({ ok: false, message });
+  });
 });
 
 describe("formatStartTime", () => {

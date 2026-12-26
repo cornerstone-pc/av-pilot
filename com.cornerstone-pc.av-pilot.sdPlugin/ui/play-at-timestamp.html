@@ -16,8 +16,14 @@
         align-items: center;
         margin-bottom: 8px;
       }
+      .song label {
+        grid-template-columns: 1fr 64px;
+        gap: 4px;
+        overflow-wrap: anywhere;
+      }
       select,
-      input {
+      input,
+      button {
         min-width: 0;
         padding: 4px;
         border: 0;
@@ -25,6 +31,12 @@
         color: inherit;
         font: inherit;
       }
+      #load-songs {
+        margin-bottom: 8px;
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      #load-songs + [role="alert"],
       label + [role="alert"] {
         margin: 0 0 8px;
         color: #ff8a80;
@@ -47,20 +59,43 @@
     </label>
     <p id="playlist-error" role="alert"></p>
     <label>
-      Track link
-      <input
-        id="track"
-        placeholder="https://open.spotify.com/track/…"
-        autocomplete="off"
-        spellcheck="false"
-      />
+      Song
+      <select id="song-choice">
+        <option value="one-song">One song</option>
+        <option value="random-song">Random song</option>
+      </select>
     </label>
-    <p id="track-error" role="alert"></p>
-    <label>
-      Start time
-      <input id="start-time" placeholder="0:00" autocomplete="off" />
-    </label>
-    <p id="start-time-error" role="alert"></p>
+    <div id="one-song">
+      <label>
+        Track link
+        <input
+          id="track"
+          placeholder="https://open.spotify.com/track/…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+      <p id="track-error" role="alert"></p>
+      <label>
+        Start time
+        <input id="start-time" placeholder="0:00" autocomplete="off" />
+      </label>
+      <p id="start-time-error" role="alert"></p>
+    </div>
+    <div id="random-song" hidden>
+      <button type="button" id="load-songs">Load songs</button>
+      <p id="songs-error" role="alert"></p>
+      <template id="song-row">
+        <div class="song">
+          <label>
+            <span data-name></span>
+            <input placeholder="0:00" autocomplete="off" />
+          </label>
+          <p role="alert"></p>
+        </div>
+      </template>
+      <div id="songs"></div>
+    </div>
     <label>
       Playback device
       <select id="playback-device"></select>

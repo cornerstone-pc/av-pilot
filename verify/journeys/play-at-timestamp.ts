@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { Panel } from "../panel";
+import { playlists } from "../fakes";
 import type { Journey, Stage } from "../stage";
 import { waitUntil } from "../wait";
 import { addSpotify, signIn, spotifyName, waitForStatus } from "./spotify-sign-in";
@@ -12,6 +13,15 @@ const playlistUri = "spotify:playlist:OfferingPlaylist000001";
 const trackUri = "spotify:track:OfferingSong0000000002";
 const playlistLink = "https://open.spotify.com/playlist/OfferingPlaylist000001";
 const trackLink = "https://open.spotify.com/track/OfferingSong0000000002";
+const offeringSongs = playlists[0]?.tracks ?? [];
+const offeringSongNames = ["Offering Song 1", "Offering Song 2", "Offering Song 3"];
+const addedSong = {
+  uri: "spotify:track:OfferingSong0000000004",
+  name: "Offering Song 4",
+  durationMs: 210_000,
+};
+const randomPressCount = 20;
+const maxPressesToAddedSong = 100;
 const fakeTokenPattern = /[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/;
 const reportedDevices = ["Active device", "Booth Mac", "Lobby Mac"];
 const linkErrors = {
@@ -131,6 +141,60 @@ function typeBadText(id: string, field: keyof typeof linkErrors, text: string): 
   };
 }
 
+async function waitForSongs(panel: Panel, names: string[]): Promise<void> {
+  await waitUntil(
+    `the panel lists ${names.join(", ")}`,
+    async () => (await panel.listedSongs()).join() === names.join(),
+  );
+}
+
+async function configureRandomKey({ deck, step }: Stage, panel: Panel): Promise<void> {
+  await step("Pick the device, paste the playlist link, and pick Random song", async () => {
+    await panel.pick("Device", spotifyName);
+    await panel.typeSongText("Playlist link", playlistLink);
+    const mark = deck.mark();
+    await panel.pick("Song", "Random song");
+    await waitUntil("the host gets setSettings", () => countSince(deck, mark, "setSettings") > 0);
+    return "the host got setSettings";
+  });
+  await step("Choose Load songs", async () => {
+    await panel.loadSongs();
+    await waitForSongs(panel, offeringSongNames);
+    return `the panel lists ${offeringSongNames.join(", ")}`;
+  });
+  await step("Type the start time 0:45 for Offering Song 2", async () => {
+    const mark = deck.mark();
+    await panel.typeSongStartTime("Offering Song 2", "0:45");
+    await waitUntil("the host gets setSettings", () => countSince(deck, mark, "setSettings") > 0);
+    return "the host got setSettings";
+  });
+  await panel.screenshot("key-settings");
+}
+
+function readPlayedSong(body: string): string {
+  const { offset, position_ms } = JSON.parse(body);
+  return `${offset.uri} at ${position_ms} ms`;
+}
+
+async function pressForSong({ deck, spotify }: Stage): Promise<string> {
+  const mark = deck.mark();
+  const requestCount = spotify.playRequests().length;
+  deck.pressKey();
+  await waitUntil("the host gets showOk", () => countSince(deck, mark, "showOk") > 0);
+  assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
+  const requests = spotify.playRequests().slice(requestCount);
+  assert.equal(requests.length, 1, "One press sends one play request");
+  return requests.map(({ body }) => readPlayedSong(body)).join();
+}
+
+async function pressManyTimes(stage: Stage): Promise<string[]> {
+  const played: string[] = [];
+  for (let press = 0; press < randomPressCount; press += 1) {
+    played.push(await pressForSong(stage));
+  }
+  return [...new Set(played)].sort();
+}
+
 export const playAtTimestampJourneys: Journey[] = [
   {
     id: "start-time",
@@ -240,6 +304,109 @@ export const playAtTimestampJourneys: Journey[] = [
         const panel = await openPanel();
         await waitForPlaybackDevices(panel, ["Active device", "Booth Mac", savedOption]);
         return await assertFields(panel, savedOption);
+      });
+    },
+  },
+  {
+    id: "random-song",
+    action: "play-at-timestamp",
+    async run(stage) {
+      await configureRandomKey(stage, await openSignedInPanel(stage));
+      await stage.step(`Press the key ${randomPressCount} times`, async () => {
+        const played = await pressManyTimes(stage);
+        const allowed = [
+          `${offeringSongs[0]?.uri} at 0 ms`,
+          `${trackUri} at 45000 ms`,
+          `${offeringSongs[2]?.uri} at 0 ms`,
+        ];
+        assert.deepEqual(
+          played.filter((song) => !allowed.includes(song)),
+          [],
+          "A song starts at a wrong time",
+        );
+        assert.ok(played.length > 1, "Each press plays the same song");
+        assert.ok(played.includes(`${trackUri} at 45000 ms`), "No press plays song 2");
+        return `the fake got ${randomPressCount} play requests: ${played.join(", ")}`;
+      });
+    },
+  },
+  {
+    id: "random-song-late-start",
+    action: "play-at-timestamp",
+    async run(stage) {
+      const { deck, step } = stage;
+      const panel = await openSignedInPanel(stage);
+      await configureRandomKey(stage, panel);
+      await step("Type the start time 3:30 for Offering Song 2 of 3:00", async () => {
+        const error = "Type a start time before the end of the song at 3:00.";
+        const mark = deck.mark();
+        await panel.typeSongStartTime("Offering Song 2", "3:30");
+        await waitUntil(
+          "the panel shows the error",
+          async () => (await panel.songStartTimeErrors()).join() === error,
+        );
+        assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved the start time");
+        await panel.screenshot("error");
+        return `the panel shows "${error}", and the host got no setSettings`;
+      });
+    },
+  },
+  {
+    id: "random-song-added",
+    action: "play-at-timestamp",
+    async run(stage) {
+      await configureRandomKey(stage, await openSignedInPanel(stage));
+      stage.spotify.setPlaylistTracks("OfferingPlaylist000001", [...offeringSongs, addedSong]);
+      await stage.step("Add Offering Song 4 to the playlist, and press the key", async () => {
+        for (let press = 1; press <= maxPressesToAddedSong; press += 1) {
+          const played = await pressForSong(stage);
+          if (played.startsWith(addedSong.uri)) {
+            assert.equal(played, `${addedSong.uri} at 0 ms`, "The added song starts late");
+            return `press ${press} plays ${played}`;
+          }
+        }
+        throw new Error(`No press of ${maxPressesToAddedSong} plays the added song`);
+      });
+    },
+  },
+  {
+    id: "random-song-removed",
+    action: "play-at-timestamp",
+    async run(stage) {
+      await configureRandomKey(stage, await openSignedInPanel(stage));
+      stage.spotify.setPlaylistTracks(
+        "OfferingPlaylist000001",
+        offeringSongs.filter(({ uri }) => uri !== trackUri),
+      );
+      await stage.step(
+        `Remove Offering Song 2 from the playlist, and press the key ${randomPressCount} times`,
+        async () => {
+          const played = await pressManyTimes(stage);
+          assert.ok(!played.some((song) => song.startsWith(trackUri)), "A removed song plays");
+          return `the fake got ${randomPressCount} play requests: ${played.join(", ")}`;
+        },
+      );
+    },
+  },
+  {
+    id: "random-song-reopen",
+    action: "play-at-timestamp",
+    async run(stage) {
+      await configureRandomKey(stage, await openSignedInPanel(stage));
+      await stage.step("Close the panel and open it again", async () => {
+        const panel = await stage.openPanel();
+        await waitForSongs(panel, offeringSongNames);
+        const shown = [
+          await panel.selected("Song"),
+          await panel.songText("Playlist link"),
+          ...(await Promise.all(offeringSongNames.map((name) => panel.songStartTime(name)))),
+        ];
+        assert.deepEqual(
+          shown,
+          ["Random song", playlistLink, "", "0:45", ""],
+          "The panel lost a choice",
+        );
+        return `the panel shows ${JSON.stringify(shown)}`;
       });
     },
   },
