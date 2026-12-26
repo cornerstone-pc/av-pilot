@@ -20,6 +20,7 @@ test("the manifest names a category icon that has both image sizes", () => {
 test.each([
   ["Mute Channel", "mute-channel", 3],
   ["Fade Fader", "fade-fader", 2],
+  ["Raw OSC", "raw-osc", 2],
 ])("the %s action names images that have both image sizes", (_name, id, imageCount) => {
   const { Actions } = z
     .object({

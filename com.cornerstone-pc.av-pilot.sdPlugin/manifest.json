@@ -79,6 +79,19 @@
       ]
     },
     {
+      "Name": "Raw OSC",
+      "UUID": "com.cornerstone-pc.av-pilot.raw-osc",
+      "Icon": "imgs/actions/raw-osc/icon",
+      "Tooltip": "Sends one OSC message to the X32.",
+      "PropertyInspectorPath": "ui/raw-osc.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/raw-osc/key"
+        }
+      ]
+    },
+    {
       "Name": "Recall Preset",
       "UUID": "com.cornerstone-pc.av-pilot.recall-preset",
       "Icon": "imgs/actions/recall-preset/icon",

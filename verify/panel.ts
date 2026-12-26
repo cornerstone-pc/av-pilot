@@ -22,6 +22,8 @@ type KeyField = "Device" | "Group" | "Strip" | "Mode";
 
 type FadeField = "Level (dB)" | "Duration (s)";
 
+type ArgumentType = "None" | "Int" | "Float" | "Text";
+
 const actionLimitMs = 5000;
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
@@ -47,6 +49,11 @@ export async function openPanel({
   const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
   const fadeField = (field: FadeField) =>
     page.getByRole("spinbutton", { name: field, exact: true });
+  const addressField = page.getByRole("textbox", { name: "Address", exact: true });
+  const argumentType = (number: number) =>
+    page.getByRole("combobox", { name: `Argument ${number} type`, exact: true });
+  const argumentValue = (number: number) =>
+    page.getByRole("textbox", { name: `Argument ${number} value`, exact: true });
   const button = (name: string) => devices.getByRole("button", { name, exact: true });
 
   return {
@@ -69,6 +76,24 @@ export async function openPanel({
     },
     levelError: (): Promise<string> => page.locator("#level-error").innerText(),
     durationError: (): Promise<string> => page.locator("#duration-error").innerText(),
+    address: (): Promise<string> => addressField.inputValue(),
+    async typeAddress(text: string): Promise<void> {
+      await addressField.fill(text);
+      await addressField.press("Tab");
+    },
+    addressError: (): Promise<string> => page.locator("#address-error").innerText(),
+    selectedArgumentType: (number: number): Promise<string> =>
+      argumentType(number).locator("option:checked").innerText(),
+    argumentText: (number: number): Promise<string> => argumentValue(number).inputValue(),
+    async pickArgumentType(number: number, type: ArgumentType): Promise<void> {
+      await argumentType(number).selectOption({ label: type });
+    },
+    async typeArgument(number: number, text: string): Promise<void> {
+      await argumentValue(number).fill(text);
+      await argumentValue(number).press("Tab");
+    },
+    argumentError: (number: number): Promise<string> =>
+      page.locator(`#argument-${number}-error`).innerText(),
     showsHoldLine: (): Promise<boolean> =>
       page.getByText("Hold the key for one second to save.", { exact: true }).isVisible(),
     deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),
