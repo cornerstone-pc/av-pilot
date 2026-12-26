@@ -20,6 +20,8 @@ type DeviceFields = {
 
 type KeyField = "Device" | "Group" | "Strip" | "Mode";
 
+type FadeField = "Level (dB)" | "Duration (s)";
+
 const actionLimitMs = 5000;
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
@@ -43,6 +45,8 @@ export async function openPanel({
   const keyField = (field: KeyField) => page.getByRole("combobox", { name: field, exact: true });
   const deviceField = (name: string) => devices.getByRole("textbox", { name, exact: true });
   const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
+  const fadeField = (field: FadeField) =>
+    page.getByRole("spinbutton", { name: field, exact: true });
   const button = (name: string) => devices.getByRole("button", { name, exact: true });
 
   return {
@@ -58,6 +62,13 @@ export async function openPanel({
       await presetField.press("Tab");
     },
     presetError: (): Promise<string> => page.locator("#preset-error").innerText(),
+    fadeValue: (field: FadeField): Promise<string> => fadeField(field).inputValue(),
+    async typeFadeValue(field: FadeField, text: string): Promise<void> {
+      await fadeField(field).fill(text);
+      await fadeField(field).press("Tab");
+    },
+    levelError: (): Promise<string> => page.locator("#level-error").innerText(),
+    durationError: (): Promise<string> => page.locator("#duration-error").innerText(),
     showsHoldLine: (): Promise<boolean> =>
       page.getByText("Hold the key for one second to save.", { exact: true }).isVisible(),
     deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),

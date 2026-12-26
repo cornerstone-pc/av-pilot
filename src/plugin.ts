@@ -1,5 +1,6 @@
 import streamDeck from "@elgato/streamdeck";
 import { RecallPresetAction, SavePresetAction } from "./actions/camera-preset";
+import { FadeFaderAction } from "./actions/fade-fader";
 import { MuteChannelAction } from "./actions/mute-channel";
 import { MuteGroupAction } from "./actions/mute-group";
 import { parseDeviceProfiles } from "./config/devices";
@@ -8,6 +9,7 @@ import { saveDevices, type SaveDevicesPort } from "./config/save-devices";
 const logger = streamDeck.logger.createScope("Devices");
 const muteGroupAction = new MuteGroupAction();
 const muteChannelAction = new MuteChannelAction();
+const fadeFaderAction = new FadeFaderAction();
 const recallPresetAction = new RecallPresetAction();
 const savePresetAction = new SavePresetAction();
 
@@ -18,6 +20,7 @@ function applyDeviceProfiles(globalSettings: unknown): void {
     const mixers = result.profiles.filter((profile) => profile.kind === "x32");
     void muteGroupAction.setProfiles(mixers);
     void muteChannelAction.setProfiles(mixers);
+    fadeFaderAction.setProfiles(mixers);
     const cameras = result.profiles.filter((profile) => profile.kind === "ptzoptics");
     recallPresetAction.setProfiles(cameras);
     savePresetAction.setProfiles(cameras);
@@ -44,6 +47,7 @@ streamDeck.ui.onSendToPlugin(
 streamDeck.settings.onDidReceiveGlobalSettings(({ settings }) => applyDeviceProfiles(settings));
 streamDeck.actions.registerAction(muteGroupAction);
 streamDeck.actions.registerAction(muteChannelAction);
+streamDeck.actions.registerAction(fadeFaderAction);
 streamDeck.actions.registerAction(recallPresetAction);
 streamDeck.actions.registerAction(savePresetAction);
 

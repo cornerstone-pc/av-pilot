@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fade Fader</title>
+    <style>
+      body {
+        margin: 12px;
+        background: #2d2d2d;
+        color: #d8d8d8;
+        font: 12px sans-serif;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      select,
+      input {
+        min-width: 0;
+        padding: 4px;
+        border: 0;
+        background: #3d3d3d;
+        color: inherit;
+        font: inherit;
+      }
+      #level-error,
+      #duration-error {
+        margin: 0 0 8px;
+        color: #ff8a80;
+      }
+    </style>
+  </head>
+  <body>
+    <label>
+      Device
+      <select id="device"></select>
+    </label>
+    <label>
+      Strip
+      <select id="strip"></select>
+    </label>
+    <label>
+      Level (dB)
+      <input id="level" type="number" min="-90" max="10" step="0.5" placeholder="-90 to 10" />
+    </label>
+    <p id="level-error" role="alert"></p>
+    <label>
+      Duration (s)
+      <input id="duration" type="number" min="0" max="60" step="0.5" placeholder="0 to 60" />
+    </label>
+    <p id="duration-error" role="alert"></p>
+    <section id="devices"></section>
+    <script src="../bin/fade-fader-panel.js"></script>
+  </body>
+</html>

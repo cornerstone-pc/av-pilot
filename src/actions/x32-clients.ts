@@ -7,7 +7,7 @@ export type OpenX32Client = (profile: X32Profile) => X32Client;
 
 export function createX32Clients(
   openClient: OpenX32Client,
-  onMessage: (device: string, message: OscMessage) => void,
+  onMessage?: (device: string, message: OscMessage) => void,
 ) {
   const connections = new Map<string, { profile: X32Profile; client: X32Client }>();
 
@@ -24,7 +24,9 @@ export function createX32Clients(
     for (const profile of profiles) {
       if (!connections.has(profile.name)) {
         const client = openClient(profile);
-        client.subscribe((message) => onMessage(profile.name, message));
+        if (onMessage !== undefined) {
+          client.subscribe((message) => onMessage(profile.name, message));
+        }
         connections.set(profile.name, { profile, client });
       }
     }

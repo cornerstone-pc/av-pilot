@@ -88,6 +88,21 @@ describe("rampFader", () => {
     expect(secondLevels.at(-1)).toBe(storedLevel(0.1));
   });
 
+  it("reports the start after the reply of the level and before the end", async () => {
+    const started = Promise.withResolvers<void>();
+    const ramp = client.rampFader({
+      address: fader,
+      level: 1,
+      durationMs: 200,
+      onStart: started.resolve,
+    });
+    await started.promise;
+
+    expect(server.packets()).toHaveLength(1);
+    expect(writesTo(fader)).toEqual([]);
+    expect(await ramp).toEqual({ ok: true });
+  });
+
   it("sends no write when the fader already has the level", async () => {
     await setFader(0.75);
 
