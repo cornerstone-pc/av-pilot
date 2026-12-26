@@ -92,6 +92,19 @@
       ]
     },
     {
+      "Name": "Play at Timestamp",
+      "UUID": "com.cornerstone-pc.av-pilot.play-at-timestamp",
+      "Icon": "imgs/actions/play-at-timestamp/icon",
+      "Tooltip": "Plays a track of a Spotify playlist from a start time.",
+      "PropertyInspectorPath": "ui/play-at-timestamp.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/play-at-timestamp/key"
+        }
+      ]
+    },
+    {
       "Name": "Recall Preset",
       "UUID": "com.cornerstone-pc.av-pilot.recall-preset",
       "Icon": "imgs/actions/recall-preset/icon",

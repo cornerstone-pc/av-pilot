@@ -24,6 +24,7 @@ export type Stage = {
   spotify: SpotifyFake;
   openPanel: (openedAtMs?: number) => Promise<Panel>;
   restartPlugin: () => Promise<string>;
+  readPluginLog: () => Promise<string>;
   startX32: (name?: string) => ReturnType<typeof startX32Fake>;
   startCamera: () => ReturnType<typeof startCameraFake>;
   startSilentConsole: () => ReturnType<typeof startSilentConsole>;
@@ -123,6 +124,7 @@ export async function runJourney({
         deck.placeKey();
         return `plugin pid ${plugin.pid}`;
       },
+      readPluginLog: () => plugin.readLog(),
       async openPanel(openedAtMs) {
         if (panel !== undefined) {
           await panel.close();

@@ -6,7 +6,7 @@ This folder holds one recipe per feature of the plugin. Read this file first. Th
 
 - Run `bun run build` in the worktree of the change. Then run `bun run verify -- doctor`. Each line must start with `ok`.
 - Each journey starts from an empty state: no device, and one key with no settings on the deck.
-- Each journey starts its own plugin, stand-in host, panel, and device fakes on free ports. Two runs can go at the same time, except two runs of `spotify-sign-in`.
+- Each journey starts its own plugin, stand-in host, panel, and device fakes on free ports. Two runs can go at the same time, except two runs that sign in to Spotify: `spotify-sign-in` and `play-at-timestamp`.
 
 ## Rules of a recipe
 
@@ -31,3 +31,4 @@ A test compares the journey ids of each file with the harness.
 - [Device setup form](./device-form.md) covers the add, the edit, the removal, and the errors of a device.
 - [Camera presets](./camera-presets.md) covers the recall, the one-second hold of the save, and the preset field.
 - [Spotify sign-in](./spotify-sign-in.md) covers the Spotify device, the sign-in, the sign-out, and the warning before the end.
+- [Play at Timestamp](./play-at-timestamp.md) covers the links, the start time, the playback device, the errors of the panel, and the marks of the key.

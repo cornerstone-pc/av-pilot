@@ -7,7 +7,7 @@ import type { StreamDeckHost } from "../stream-deck-host";
 import { waitUntil } from "../wait";
 import { addX32, x32Name } from "./volunteer";
 
-const spotifyName = "Church Spotify";
+export const spotifyName = "Church Spotify";
 const clientId = "church-client-id";
 const callbackUrl = "http://127.0.0.1:43821/callback";
 const dayMs = 24 * 60 * 60 * 1000;
@@ -28,7 +28,7 @@ function storedTokens(deck: StreamDeckHost) {
   return settings.data?.spotifyTokens[spotifyName];
 }
 
-async function waitForStatus(panel: Panel, text: string): Promise<string> {
+export async function waitForStatus(panel: Panel, text: string): Promise<string> {
   await waitUntil(`the panel shows ${text}`, async () =>
     (await panel.signInStatus()).includes(text),
   );
@@ -39,7 +39,7 @@ async function assertNoListener(): Promise<void> {
   await assert.rejects(fetch(callbackUrl), "The plugin listens for a callback with no sign-in");
 }
 
-async function addSpotify(panel: Panel): Promise<string> {
+export async function addSpotify(panel: Panel): Promise<string> {
   await panel.fillDevice({ type: "Spotify", name: spotifyName, clientId });
   await panel.screenshot("spotify-form");
   await panel.save();
@@ -63,7 +63,7 @@ async function chooseSignIn(
   return authorizeUrl;
 }
 
-async function signIn({ deck, spotify }: Stage, panel: Panel): Promise<string> {
+export async function signIn({ deck, spotify }: Stage, panel: Panel): Promise<string> {
   const page = await fetch(await chooseSignIn(deck, spotify, panel));
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Signed in\. Close this window\./);

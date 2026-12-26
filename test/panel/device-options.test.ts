@@ -37,6 +37,12 @@ describe("deviceOptions", () => {
     ]);
   });
 
+  it("lists only the Spotify devices for a Spotify key", () => {
+    expect(deviceOptions({ devices: [mixer, spotify] }, "Spotify", "spotify")).toEqual([
+      { value: "Spotify", label: "Spotify", isDisabled: false },
+    ]);
+  });
+
   it("asks for a device when the key has none", () => {
     expect(deviceOptions({ devices: [mixer] }, "", "x32")).toEqual([
       { value: "", label: "Select a device", isDisabled: true },

@@ -22,7 +22,7 @@ export const fixedPorts: FakePorts = {
   spotifyHttp: 8765,
 };
 
-const playlists = [
+export const playlists = [
   {
     id: "OfferingPlaylist000001",
     tracks: [
