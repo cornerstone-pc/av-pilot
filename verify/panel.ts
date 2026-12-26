@@ -20,7 +20,7 @@ type DeviceFields = {
   clientId?: string;
 };
 
-type KeyField = "Device" | "Group" | "Strip" | "Mode" | "Playback device";
+type KeyField = "Device" | "Group" | "Strip" | "Mode" | "Song" | "Playback device";
 
 type FadeField = "Level (dB)" | "Duration (s)";
 
@@ -69,6 +69,8 @@ export async function openPanel({
   const argumentValue = (number: number) =>
     page.getByRole("textbox", { name: `Argument ${number} value`, exact: true });
   const songField = (field: SongField) => page.getByRole("textbox", { name: field, exact: true });
+  const songStartTime = (song: string) =>
+    page.locator("#songs").getByRole("textbox", { name: song, exact: true });
   const button = (name: string) => devices.getByRole("button", { name, exact: true });
 
   return {
@@ -116,6 +118,18 @@ export async function openPanel({
     },
     songError: (field: SongField): Promise<string> =>
       page.locator(songErrorLines[field]).innerText(),
+    loadSongs: (): Promise<void> =>
+      page.getByRole("button", { name: "Load songs", exact: true }).click(),
+    listedSongs: (): Promise<string[]> => page.locator("#songs [data-name]").allInnerTexts(),
+    songStartTime: (song: string): Promise<string> => songStartTime(song).inputValue(),
+    async typeSongStartTime(song: string, text: string): Promise<void> {
+      await songStartTime(song).fill(text);
+      await songStartTime(song).press("Tab");
+    },
+    songStartTimeErrors: async (): Promise<string[]> =>
+      (await page.locator("#songs").getByRole("alert").allInnerTexts()).filter(
+        (text) => text !== "",
+      ),
     playbackDeviceOptions: (): Promise<string[]> =>
       keyField("Playback device").locator("option").allInnerTexts(),
     showsHoldLine: (): Promise<boolean> =>

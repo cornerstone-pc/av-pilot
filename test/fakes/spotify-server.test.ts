@@ -446,6 +446,20 @@ describe("startSpotifyServer", () => {
       ]);
     });
 
+    it("lists the changed songs of a playlist until the reset", async () => {
+      server.setPlaylistTracks("offering", [secondSong]);
+      const changed = await callApi(token, "GET", "/playlists/offering/items");
+      expect(await changed.json()).toMatchObject({
+        total: 1,
+        items: [{ item: { uri: secondSong.uri } }],
+      });
+
+      server.reset();
+      token = (await connect()).access_token;
+      const restored = await callApi(token, "GET", "/playlists/offering/items");
+      expect(await restored.json()).toMatchObject({ total: 2 });
+    });
+
     it("clears the state and the records on reset", async () => {
       await callApi(token, "PUT", "/me/player/play?device_id=lobby-mac", { context_uri: offering });
       server.setConditions({ isPremium: false });

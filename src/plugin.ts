@@ -12,10 +12,13 @@ import { createSpotifyClients } from "./config/spotify-clients";
 import { readSpotifyHosts } from "./config/spotify-hosts";
 import {
   playbackDevicesRequestSchema,
+  playlistSongsRequestSchema,
   spotifyRequestSchema,
   type PlaybackDevicesRequest,
+  type PlaylistSongsRequest,
 } from "./config/spotify-messages";
 import { readPlaybackDevices } from "./config/spotify-playback-devices";
+import { readPlaylistSongs } from "./config/spotify-playlist-songs";
 import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
@@ -105,13 +108,25 @@ async function sendPlaybackDevices(request: PlaybackDevicesRequest): Promise<voi
   );
 }
 
+async function sendPlaylistSongs(request: PlaylistSongsRequest): Promise<void> {
+  await streamDeck.ui.sendToPropertyInspector(
+    await readPlaylistSongs(request, {
+      clients: spotifyClients,
+      reportFailure: (error) => spotifyLogger.error("Playlist songs not listed", error),
+    }),
+  );
+}
+
 streamDeck.ui.onSendToPlugin(({ payload }) => {
   const request = spotifyRequestSchema.safeParse(payload);
   const devicesRequest = playbackDevicesRequestSchema.safeParse(payload);
+  const songsRequest = playlistSongsRequestSchema.safeParse(payload);
   if (request.success) {
     void spotifySignIn.answer(request.data).catch(logPanelFailure);
   } else if (devicesRequest.success) {
     void sendPlaybackDevices(devicesRequest.data).catch(logPanelFailure);
+  } else if (songsRequest.success) {
+    void sendPlaylistSongs(songsRequest.data).catch(logPanelFailure);
   } else {
     void savePanelDevices(payload).catch((error: unknown) =>
       logger.error("Device profiles not saved", error),

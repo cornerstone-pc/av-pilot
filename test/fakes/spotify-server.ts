@@ -131,11 +131,12 @@ function encodeDevice({ id, name, isActive }: Device) {
 export async function startSpotifyServer({
   port = 0,
   now = () => performance.now(),
-  playlists = [],
+  playlists: startPlaylists = [],
   conditions: startConditions = {},
   onRequest,
 }: SpotifyServerOptions = {}) {
   let conditions: Conditions = { ...defaultConditions, ...startConditions };
+  let playlists = startPlaylists;
   let requests: ReceivedRequest[] = [];
   let playback: Playback | null = null;
   const authorizations = new Map<string, Authorization>();
@@ -410,11 +411,15 @@ export async function startSpotifyServer({
     setConditions(changes: Partial<Conditions>): void {
       conditions = { ...conditions, ...changes };
     },
+    setPlaylistTracks(playlistId: string, tracks: Track[]): void {
+      playlists = [...playlists.filter(({ id }) => id !== playlistId), { id: playlistId, tracks }];
+    },
     expireRefreshTokens(): void {
       refreshGrants.clear();
     },
     reset(): void {
       conditions = { ...defaultConditions, ...startConditions };
+      playlists = startPlaylists;
       requests = [];
       playback = null;
       authorizations.clear();

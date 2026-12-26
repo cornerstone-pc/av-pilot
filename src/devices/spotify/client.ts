@@ -172,7 +172,10 @@ export function createSpotifyClient({
     return { ok: false, error: error.kind === "not-found" ? { kind: "no-active-device" } : error };
   }
 
-  async function listPlaylistSongs(playlistId: string): Promise<ReadResult<Song[]>> {
+  async function listPlaylistSongs(
+    playlistId: string,
+    maxSongs = Infinity,
+  ): Promise<ReadResult<Song[]>> {
     const path = `/playlists/${encodeURIComponent(playlistId)}/items`;
     const songs: Song[] = [];
     let offset = 0;
@@ -188,7 +191,7 @@ export function createSpotifyClient({
       songs.push(...page.value.items.flatMap(({ item }) => item ?? []));
       offset += songsPerPage;
       total = page.value.total;
-    } while (offset < total);
+    } while (offset < Math.min(total, maxSongs));
     return { ok: true, value: songs };
   }
 

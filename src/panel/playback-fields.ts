@@ -1,6 +1,10 @@
 import { playlistUri, trackUri } from "../actions/play-at-timestamp-settings";
 
+export const startTimeError = "Type a start time such as 1:15, or leave it empty.";
+
 type LinkKind = "playlist" | "track";
+
+type StartTimeReading = { ok: true; positionMs: number } | { ok: false; message: string };
 
 const uriSchemas = { playlist: playlistUri, track: trackUri };
 
@@ -28,6 +32,19 @@ export function parseStartTime(text: string): number | undefined {
   return minutes === undefined || seconds === undefined
     ? undefined
     : (Number(minutes) * 60 + Number(seconds)) * 1000;
+}
+
+export function parseSongStartTime(text: string, durationMs: number): StartTimeReading {
+  const positionMs = parseStartTime(text);
+  if (positionMs === undefined) {
+    return { ok: false, message: startTimeError };
+  }
+  return positionMs === 0 || positionMs < durationMs
+    ? { ok: true, positionMs }
+    : {
+        ok: false,
+        message: `Type a start time before the end of the song at ${formatStartTime(durationMs)}.`,
+      };
 }
 
 export function formatStartTime(positionMs: number): string {
