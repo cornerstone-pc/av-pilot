@@ -6,7 +6,7 @@ const mixer = { kind: "x32", name: "X32", host: "not checked here", port: 0 };
 describe("saveDevicesMessageSchema", () => {
   it.each([
     { event: "saveDevices", devices: [] },
-    { event: "saveDevices", devices: [mixer, { kind: "ptzoptics" }] },
+    { event: "saveDevices", devices: [mixer, { kind: "ptzoptics" }, { kind: "spotify" }] },
   ])("keeps each field of %j", (message) => {
     expect<unknown>(saveDevicesMessageSchema.safeParse(message)).toEqual({
       success: true,
@@ -19,7 +19,7 @@ describe("saveDevicesMessageSchema", () => {
     {},
     { event: "saveDevices" },
     { event: "other", devices: [mixer] },
-    { event: "saveDevices", devices: [{ kind: "spotify", name: "Spotify" }] },
+    { event: "saveDevices", devices: [{ kind: "projector", name: "Projector" }] },
   ])("rejects %j", (message) => {
     expect(saveDevicesMessageSchema.safeParse(message).success).toBe(false);
   });

@@ -27,6 +27,7 @@ const mixerForm: DeviceForm = {
   host: "192.0.2.20",
   port: "10023",
   protocol: "visca-tcp",
+  clientId: "",
 };
 const cameraForm: DeviceForm = {
   kind: "ptzoptics",
@@ -34,11 +35,20 @@ const cameraForm: DeviceForm = {
   host: "192.0.2.10",
   port: "5678",
   protocol: "visca-tcp",
+  clientId: "",
+};
+const spotifyForm: DeviceForm = {
+  kind: "spotify",
+  name: "Spotify",
+  host: "",
+  port: "",
+  protocol: "visca-tcp",
+  clientId: "example-client-id",
 };
 
 describe("listDevices", () => {
   it.each<[string, unknown, ListedDevice[]]>([
-    ["the X32 and camera profiles", { devices: [spotify, mixer, camera] }, [mixer, camera]],
+    ["each profile", { devices: [spotify, mixer, camera] }, [spotify, mixer, camera]],
     [
       "an X32 without a port",
       { devices: [{ kind: "x32", name: "X32", host: "192.0.2.20" }] },
@@ -55,8 +65,16 @@ describe("emptyForm", () => {
   it.each<[DeviceForm["kind"], string]>([
     ["x32", "10023"],
     ["ptzoptics", "5678"],
+    ["spotify", ""],
   ])("starts a form for %s with port %s", (kind, port) => {
-    expect(emptyForm(kind)).toEqual({ kind, name: "", host: "", port, protocol: "visca-tcp" });
+    expect(emptyForm(kind)).toEqual({
+      kind,
+      name: "",
+      host: "",
+      port,
+      protocol: "visca-tcp",
+      clientId: "",
+    });
   });
 
   it("uses the X32 port of the device schema", () => {
@@ -72,6 +90,7 @@ describe("formOf", () => {
   it.each<[ListedDevice, DeviceForm]>([
     [mixer, mixerForm],
     [camera, cameraForm],
+    [spotify, spotifyForm],
     [
       { ...camera, protocol: "http", port: 80 },
       { ...cameraForm, protocol: "http", port: "80" },
@@ -85,6 +104,13 @@ describe("saveForm", () => {
   it.each<[string, ListedDevice[], DeviceForm, string | undefined, ListedDevice[]]>([
     ["adds the first X32", [], mixerForm, undefined, [mixer]],
     ["adds a camera after the X32", [mixer], cameraForm, undefined, [mixer, camera]],
+    [
+      "adds a Spotify device without the space around its fields",
+      [mixer],
+      { ...spotifyForm, name: " Spotify ", clientId: " example-client-id " },
+      undefined,
+      [mixer, spotify],
+    ],
     [
       "removes the space around the name and the host",
       [],
@@ -148,6 +174,7 @@ describe("describeDevice", () => {
   it.each<[ListedDevice, string]>([
     [mixer, "X32, 192.0.2.20, port 10023"],
     [camera, "PTZOptics camera, 192.0.2.10, port 5678, visca-tcp"],
+    [spotify, "Spotify, client id example-client-id"],
   ])("describes %j", (device, text) => {
     expect(describeDevice(device)).toBe(text);
   });

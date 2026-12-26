@@ -1,5 +1,10 @@
 import { saveDevicesReplySchema, type SaveDevicesMessage } from "../config/device-messages";
 import {
+  spotifyStatusMessageSchema,
+  type SpotifyRequest,
+  type SpotifyStatus,
+} from "../config/spotify-messages";
+import {
   describeDevice,
   deviceFormSchema,
   emptyForm,
@@ -12,6 +17,7 @@ import {
   type ListedDevice,
 } from "./device-form";
 import { find } from "./find-element";
+import { describeSignIn } from "./spotify-status";
 import { globalSettingsMessageSchema, pluginMessageSchema } from "./stream-deck-messages";
 
 const template = `
@@ -27,6 +33,7 @@ const template = `
     }
     #devices button { padding: 4px 8px; cursor: pointer; }
     #devices [role="alert"] { margin: 0 0 8px; color: #ff8a80; }
+    #devices [data-problem] { color: #ff8a80; font-size: inherit; }
   </style>
   <h2>Devices</h2>
   <p data-empty>No devices yet</p>
@@ -37,12 +44,14 @@ const template = `
       <select name="kind">
         <option value="x32">X32 mixer</option>
         <option value="ptzoptics">PTZOptics camera</option>
+        <option value="spotify">Spotify</option>
       </select>
     </label>
     <label>Name <input name="name" autocomplete="off" /></label>
-    <label>Host <input name="host" placeholder="192.168.1.20" autocomplete="off" /></label>
-    <label>Port <input name="port" type="number" /></label>
+    <label data-address>Host <input name="host" placeholder="192.168.1.20" autocomplete="off" /></label>
+    <label data-address>Port <input name="port" type="number" /></label>
     <label data-protocol>Protocol <select name="protocol"></select></label>
+    <label data-client-id>Client ID <input name="clientId" autocomplete="off" /></label>
     <p role="alert"></p>
     <button type="submit">Save</button>
     <button type="button" data-cancel>Cancel</button>
@@ -63,16 +72,20 @@ export function connectDevicesSection(
   const nameInput = find(section, "[name=name]", HTMLInputElement);
   const hostInput = find(section, "[name=host]", HTMLInputElement);
   const portInput = find(section, "[name=port]", HTMLInputElement);
+  const addressLabels = section.querySelectorAll<HTMLElement>("[data-address]");
   const protocolLabel = find(section, "[data-protocol]", HTMLElement);
   const protocolSelect = find(section, "[name=protocol]", HTMLSelectElement);
+  const clientIdLabel = find(section, "[data-client-id]", HTMLElement);
+  const clientIdInput = find(section, "[name=clientId]", HTMLInputElement);
   const errorLine = find(section, "[role=alert]", HTMLElement);
   const cancelButton = find(section, "[data-cancel]", HTMLButtonElement);
 
   let devices: ListedDevice[] = [];
+  let spotifyStatuses: SpotifyStatus[] = [];
   let editedName: string | undefined;
   let finishSave = (): void => {};
 
-  function fillForm({ kind, name, host, port, protocol }: DeviceForm): void {
+  function fillForm({ kind, name, host, port, protocol, clientId }: DeviceForm): void {
     kindSelect.value = kind;
     nameInput.value = name;
     hostInput.value = host;
@@ -81,7 +94,12 @@ export function connectDevicesSection(
       ...protocolChoices(protocol).map((choice) => new Option(choice, choice)),
     );
     protocolSelect.value = protocol;
+    clientIdInput.value = clientId;
+    for (const label of addressLabels) {
+      label.hidden = kind === "spotify";
+    }
     protocolLabel.hidden = kind !== "ptzoptics";
+    clientIdLabel.hidden = kind !== "spotify";
   }
 
   function readForm(): DeviceForm {
@@ -96,11 +114,14 @@ export function connectDevicesSection(
     fillForm(device ? formOf(device) : emptyForm("x32"));
   }
 
+  function sendToPlugin(payload: SaveDevicesMessage | SpotifyRequest): void {
+    socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
+  }
+
   function save(candidates: ListedDevice[], onSaved: () => void): void {
-    const payload: SaveDevicesMessage = { event: "saveDevices", devices: candidates };
     errorLine.textContent = "";
     finishSave = onSaved;
-    socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
+    sendToPlugin({ event: "saveDevices", devices: candidates });
   }
 
   function createButton(label: string, name: string, onClick: () => void): HTMLButtonElement {
@@ -112,6 +133,28 @@ export function connectDevicesSection(
     return button;
   }
 
+  function createStatusLine(status: SpotifyStatus): HTMLElement {
+    const { text, problem } = describeSignIn(status, Date.now());
+    const line = document.createElement("small");
+    line.role = "status";
+    line.append(text);
+    if (problem !== undefined) {
+      const problemLine = document.createElement("small");
+      problemLine.dataset["problem"] = "";
+      problemLine.textContent = problem;
+      line.append(problemLine);
+    }
+    return line;
+  }
+
+  function createSignInButton({ name, signIn }: SpotifyStatus): HTMLButtonElement {
+    return signIn === null
+      ? createButton("Sign in", name, () => sendToPlugin({ event: "signInSpotify", device: name }))
+      : createButton("Sign out", name, () =>
+          sendToPlugin({ event: "signOutSpotify", device: name }),
+        );
+  }
+
   function createItem(device: ListedDevice): HTMLLIElement {
     const { name } = device;
     const details = document.createElement("small");
@@ -119,8 +162,14 @@ export function connectDevicesSection(
     const text = document.createElement("span");
     text.append(name, details);
     const item = document.createElement("li");
+    item.append(text);
+    const status =
+      device.kind === "spotify" ? spotifyStatuses.find((spotify) => spotify.name === name) : null;
+    if (status) {
+      text.append(createStatusLine(status));
+      item.append(createSignInButton(status));
+    }
     item.append(
-      text,
       createButton("Edit", name, () => {
         openForm(device);
         nameInput.focus();
@@ -142,7 +191,17 @@ export function connectDevicesSection(
     emptyLine.hidden = devices.length > 0;
   }
 
+  function showSpotifyStatuses(statuses: SpotifyStatus[]): void {
+    spotifyStatuses = statuses;
+    list.replaceChildren(...devices.map(createItem));
+  }
+
   function showReply(payload: unknown): void {
+    const status = spotifyStatusMessageSchema.safeParse(payload);
+    if (status.success) {
+      showSpotifyStatuses(status.data.devices);
+      return;
+    }
     const reply = saveDevicesReplySchema.safeParse(payload);
     if (!reply.success) {
       return;
@@ -157,8 +216,8 @@ export function connectDevicesSection(
   }
 
   kindSelect.addEventListener("change", () => {
-    const { kind, name, host } = readForm();
-    fillForm({ ...emptyForm(kind), name, host });
+    const { kind, name, host, clientId } = readForm();
+    fillForm({ ...emptyForm(kind), name, host, clientId });
   });
 
   form.addEventListener("submit", (event) => {
@@ -179,6 +238,8 @@ export function connectDevicesSection(
       showReply(pluginMessage.data.payload);
     }
   });
+
+  socket.addEventListener("open", () => sendToPlugin({ event: "readSpotifyStatus" }));
 
   showDevices({});
   openForm();

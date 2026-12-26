@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { deviceName } from "../profile-fields";
 
+export { startBrowserSignIn, type BrowserSignInError } from "./browser-sign-in";
 export { createSpotifyClient } from "./client";
 export type { SpotifyTokens, SpotifyTokenStore } from "./sign-in";
 

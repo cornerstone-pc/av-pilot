@@ -2,7 +2,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import type { Cleanup } from "./cleanup";
-import { startCameraFake, startSilentConsole, startX32Fake, type DeviceFake } from "./device-fakes";
+import {
+  startCameraFake,
+  startSilentConsole,
+  startSpotifyFake,
+  startX32Fake,
+  type DeviceFake,
+  type SpotifyFake,
+} from "./device-fakes";
 import { openPanel, type Panel } from "./panel";
 import { panelPage, type ActionName } from "./plugin-folder";
 import { startPlugin } from "./plugin-process";
@@ -14,7 +21,9 @@ type Step = (action: string, prove: () => Promise<string>) => Promise<void>;
 export type Stage = {
   step: Step;
   deck: StreamDeckHost;
-  openPanel: () => Promise<Panel>;
+  spotify: SpotifyFake;
+  openPanel: (openedAtMs?: number) => Promise<Panel>;
+  restartPlugin: () => Promise<string>;
   startX32: (name?: string) => ReturnType<typeof startX32Fake>;
   startCamera: () => ReturnType<typeof startCameraFake>;
   startSilentConsole: () => ReturnType<typeof startSilentConsole>;
@@ -68,11 +77,13 @@ export async function runJourney({
   try {
     const deck = startStreamDeckHost(journey.action);
     cleanup.add(() => deck.stop(join(evidenceFolder, "host-messages.jsonl")));
-    const plugin = await startPlugin({
+    const spotify = await addFake("spotify", startSpotifyFake);
+    const pluginOptions = {
       nodePath,
       pluginArguments: deck.pluginArguments,
-      evidenceFolder,
-    });
+      spotifyUrl: spotify.url,
+    };
+    let plugin = await startPlugin({ ...pluginOptions, evidenceFolder });
     cleanup.add(() => plugin.stop());
     const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false });
     cleanup.add(() => browser.close());
@@ -101,7 +112,18 @@ export async function runJourney({
     await journey.run({
       step,
       deck,
-      async openPanel() {
+      spotify,
+      async restartPlugin() {
+        await plugin.stop();
+        await waitUntil("the plugin disconnects", () => !deck.isConnected("plugin"));
+        const restartFolder = join(evidenceFolder, "after-restart");
+        await mkdir(restartFolder);
+        plugin = await startPlugin({ ...pluginOptions, evidenceFolder: restartFolder });
+        await waitUntil("the plugin registers again", () => deck.isConnected("plugin"));
+        deck.placeKey();
+        return `plugin pid ${plugin.pid}`;
+      },
+      async openPanel(openedAtMs) {
         if (panel !== undefined) {
           await panel.close();
           await waitUntil("the panel closes", () => !deck.isConnected("panel"));
@@ -112,6 +134,7 @@ export async function runJourney({
           pagePath: panelPage(journey.action),
           panelArguments: deck.panelArguments(),
           evidenceFolder,
+          openedAtMs,
         });
         await waitUntil("the panel registers", () => deck.isConnected("panel"));
         return panel;

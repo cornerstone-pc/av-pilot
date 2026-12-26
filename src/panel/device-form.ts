@@ -17,16 +17,18 @@ const listedDeviceSchema = z.discriminatedUnion("kind", [
     port: z.number(),
     protocol: z.string(),
   }),
+  z.object({ kind: z.literal("spotify"), name: z.string(), clientId: z.string() }),
 ]);
 
 const listedSettingsSchema = z.object({ devices: z.array(z.unknown()) });
 
 export const deviceFormSchema = z.object({
-  kind: z.enum(["x32", "ptzoptics"]),
+  kind: z.enum(["x32", "ptzoptics", "spotify"]),
   name: z.string(),
   host: z.string(),
   port: z.string(),
   protocol: z.string(),
+  clientId: z.string(),
 });
 
 export type ListedDevice = z.infer<typeof listedDeviceSchema>;
@@ -46,18 +48,23 @@ export function emptyForm(kind: DeviceForm["kind"]): DeviceForm {
     kind,
     name: "",
     host: "",
-    port: String(defaultPorts[kind]),
+    port: kind === "spotify" ? "" : String(defaultPorts[kind]),
     protocol: supportedProtocol,
+    clientId: "",
   };
 }
 
 export function formOf(device: ListedDevice): DeviceForm {
-  return { ...emptyForm(device.kind), ...device, port: String(device.port) };
+  const form = emptyForm(device.kind);
+  return device.kind === "spotify"
+    ? { ...form, ...device }
+    : { ...form, ...device, port: String(device.port) };
 }
 
-function toDevice({ kind, protocol, ...fields }: DeviceForm): ListedDevice {
+function toDevice({ kind, protocol, clientId, ...fields }: DeviceForm): ListedDevice {
+  const name = fields.name.trim();
   const address = {
-    name: fields.name.trim(),
+    name,
     host: fields.host.trim(),
     port: Number(fields.port),
   };
@@ -66,6 +73,8 @@ function toDevice({ kind, protocol, ...fields }: DeviceForm): ListedDevice {
       return { kind, ...address };
     case "ptzoptics":
       return { kind, ...address, protocol };
+    case "spotify":
+      return { kind, name, clientId: clientId.trim() };
   }
 }
 
@@ -89,11 +98,12 @@ export function protocolChoices(savedProtocol: string): string[] {
 }
 
 export function describeDevice(device: ListedDevice): string {
-  const address = `${device.host}, port ${device.port}`;
   switch (device.kind) {
     case "x32":
-      return `X32, ${address}`;
+      return `X32, ${device.host}, port ${device.port}`;
     case "ptzoptics":
-      return `PTZOptics camera, ${address}, ${device.protocol}`;
+      return `PTZOptics camera, ${device.host}, port ${device.port}, ${device.protocol}`;
+    case "spotify":
+      return `Spotify, client id ${device.clientId}`;
   }
 }

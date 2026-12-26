@@ -10,12 +10,13 @@ const camera = {
   protocol: "visca-tcp",
   port: 5678,
 } as const;
-const spotify = {
-  kind: "spotify",
-  name: "Spotify",
-  clientId: "example-client-id",
-  note: "keep this",
-} as const;
+const spotify = { kind: "spotify", name: "Spotify", clientId: "example-client-id" } as const;
+const tokens = {
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresAtMs: 2000,
+  authorizedAtMs: 1000,
+};
 
 async function save(payload: unknown, stored: unknown = {}) {
   const written: unknown[] = [];
@@ -60,7 +61,7 @@ describe("saveDevices", () => {
     ["a blank name", [{ ...mixer, name: " " }], "Check the name: "],
     ["no port", [{ ...camera, port: 0 }], "Check the port: "],
     ["a duplicate name", [mixer, { ...camera, name: "X32" }], "Each device name must be unique"],
-    ["the name of the Spotify profile", [{ ...mixer, name: "Spotify" }], "must be unique"],
+    ["no client id", [{ ...spotify, clientId: "" }], "Check the clientId: "],
   ])("does not write a list with %s", async (_case, devices, text) => {
     expect(await save(message(...devices), { devices: [spotify] })).toEqual({
       written: [],
@@ -79,16 +80,36 @@ describe("saveDevices", () => {
   it.each([
     ["adds a device", [mixer, camera]],
     ["removes each device", []],
-  ])("keeps the Spotify profile and other settings when the panel %s", async (_case, devices) => {
-    const stored = { devices: [spotify, mixer], theme: "dark" };
+  ])("keeps the other settings when the panel %s", async (_case, devices) => {
+    const stored = { devices: [mixer], theme: "dark" };
 
-    expect((await save(message(...devices), stored)).written).toEqual([
-      { theme: "dark", devices: [...devices, spotify] },
-    ]);
+    expect((await save(message(...devices), stored)).written).toEqual([{ theme: "dark", devices }]);
   });
 
   it.each([
-    ["a Spotify profile", message({ ...spotify, clientId: "changed" })],
+    ["adds a device", [spotify, mixer], { Spotify: tokens }],
+    ["removes the Spotify device", [mixer], {}],
+    ["changes the client id", [{ ...spotify, clientId: "changed" }], {}],
+    ["changes the name", [{ ...spotify, name: "Music" }], {}],
+  ])("writes the tokens that still apply when the panel %s", async (_case, devices, kept) => {
+    const stored = { devices: [spotify], spotifyTokens: { Spotify: tokens } };
+
+    expect((await save(message(...devices), stored)).written).toEqual([
+      { devices, spotifyTokens: kept },
+    ]);
+  });
+
+  it("does not write over a stored device of an unknown kind", async () => {
+    const stored = { devices: [{ kind: "projector", name: "Projector" }] };
+
+    expect(await save(message(mixer), stored)).toEqual({
+      written: [],
+      replies: rejection("Check the kind: "),
+    });
+  });
+
+  it.each([
+    ["a device of an unknown kind", message({ ...mixer, kind: "projector" })],
     ["an unknown event", { ...message(mixer), event: "other" }],
     ["no list", { event: "saveDevices" }],
     ["no message", null],

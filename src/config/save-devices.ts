@@ -1,20 +1,13 @@
-import { z } from "zod";
 import {
   panelDeviceSchema,
   saveDevicesMessageSchema,
   type SaveDevicesReply,
 } from "./device-messages";
 import { parseDeviceProfiles } from "./devices";
+import { keepTokens } from "./spotify-tokens";
+import { storedSettingsSchema, type SettingsPort } from "./stored-settings";
 
-const storedSettingsSchema = z
-  .object({ devices: z.array(z.json()).default([]) })
-  .catchall(z.json());
-
-type StoredSettings = z.infer<typeof storedSettingsSchema>;
-
-export type SaveDevicesPort = {
-  readSettings: () => Promise<unknown>;
-  writeSettings: (settings: StoredSettings) => Promise<void>;
+export type SaveDevicesPort = SettingsPort & {
   answer: (reply: SaveDevicesReply) => Promise<void>;
 };
 
@@ -38,7 +31,12 @@ async function writeDevices(
     return rejected(result.error.summary);
   }
   const panelDevices = result.profiles.slice(0, message.data.devices.length);
-  await writeSettings({ ...stored.data, devices: [...panelDevices, ...otherDevices] });
+  const settings = { ...stored.data, devices: [...panelDevices, ...otherDevices] };
+  if (settings.spotifyTokens !== undefined) {
+    const spotifyProfiles = result.profiles.filter((profile) => profile.kind === "spotify");
+    settings.spotifyTokens = keepTokens(stored.data, spotifyProfiles);
+  }
+  await writeSettings(settings);
   return { event: "devicesSaved" };
 }
 

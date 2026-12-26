@@ -1,10 +1,13 @@
 import { openSilentUdpServer } from "../test/fakes/clients";
 import { startPtzOpticsServer } from "../test/fakes/ptzoptics-server";
+import { startSpotifyServer } from "../test/fakes/spotify-server";
 import { startX32Server } from "../test/fakes/x32-server";
 
 export type DeviceFake = { packetLog: () => object[]; stop: () => Promise<void> };
 
 export type CameraFake = Awaited<ReturnType<typeof startCameraFake>>;
+
+export type SpotifyFake = Awaited<ReturnType<typeof startSpotifyFake>>;
 
 export type X32Fake = Awaited<ReturnType<typeof startX32Fake>>;
 
@@ -60,6 +63,17 @@ export async function startCameraFake() {
           entry.transport === "http" ? entry : { ...entry, raw: entry.raw.toString("hex") },
         ),
     stop: (): Promise<void> => (stopped ??= server.stop()),
+  };
+}
+
+export async function startSpotifyFake() {
+  const server = await startSpotifyServer();
+
+  return {
+    url: server.url,
+    requests: (): string[] => server.requests().map(({ method, url }) => `${method} ${url}`),
+    packetLog: () => [...server.requests()],
+    stop: () => server.stop(),
   };
 }
 

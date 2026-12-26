@@ -35,7 +35,7 @@ type Grant = { accessToken: string; refreshToken: string | undefined; expiresAtM
 
 type GrantResult = { ok: true; grant: Grant } | { ok: false; error: GrantError };
 
-type SignInResult = { ok: true } | { ok: false; error: GrantError };
+export type SignInResult = { ok: true } | { ok: false; error: GrantError };
 
 type AccessResult = { ok: true; accessToken: string } | { ok: false; error: AccessError };
 
