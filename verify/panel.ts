@@ -9,13 +9,15 @@ type PanelOptions = {
   pagePath: string;
   panelArguments: string[];
   evidenceFolder: string;
+  openedAtMs?: number;
 };
 
 type DeviceFields = {
-  type?: "X32 mixer" | "PTZOptics camera";
+  type?: "X32 mixer" | "PTZOptics camera" | "Spotify";
   name?: string;
   host?: string;
   port?: number;
+  clientId?: string;
 };
 
 type KeyField = "Device" | "Group" | "Strip" | "Mode";
@@ -32,9 +34,13 @@ export async function openPanel({
   pagePath,
   panelArguments,
   evidenceFolder,
+  openedAtMs,
 }: PanelOptions) {
   const page = await browser.newPage({ viewport: { width: 400, height: 620 } });
   page.setDefaultTimeout(actionLimitMs);
+  if (openedAtMs !== undefined) {
+    await page.clock.setFixedTime(openedAtMs);
+  }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(pathToFileURL(join(pluginFolder, pagePath)).href);
@@ -72,7 +78,7 @@ export async function openPanel({
     showsHoldLine: (): Promise<boolean> =>
       page.getByText("Hold the key for one second to save.", { exact: true }).isVisible(),
     deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),
-    async fillDevice({ type, name, host, port }: DeviceFields): Promise<void> {
+    async fillDevice({ type, name, host, port, clientId }: DeviceFields): Promise<void> {
       if (type !== undefined) {
         await devices.getByRole("combobox", { name: "Type", exact: true }).selectOption(type);
       }
@@ -86,12 +92,19 @@ export async function openPanel({
       if (port !== undefined) {
         await devices.getByRole("spinbutton", { name: "Port", exact: true }).fill(String(port));
       }
+      if (clientId !== undefined) {
+        await deviceField("Client ID").fill(clientId);
+      }
     },
     fillMalformedHost: (): Promise<void> => deviceField("Host").fill(malformedHost),
     save: (): Promise<void> => button("Save").click(),
     cancel: (): Promise<void> => button("Cancel").click(),
     edit: (name: string): Promise<void> => button(`Edit ${name}`).click(),
     remove: (name: string): Promise<void> => button(`Remove ${name}`).click(),
+    signIn: (name: string): Promise<void> => button(`Sign in ${name}`).click(),
+    signOut: (name: string): Promise<void> => button(`Sign out ${name}`).click(),
+    signInStatus: async (): Promise<string> =>
+      (await devices.getByRole("status").allInnerTexts()).join("\n"),
     listedDevices: (): Promise<string[]> => devices.locator("li span").allInnerTexts(),
     formTitle: (): Promise<string> => devices.locator("[data-title]").innerText(),
     formName: (): Promise<string> => deviceField("Name").inputValue(),

@@ -6,11 +6,21 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pluginFolder } from "./plugin-folder";
 
-type PluginOptions = { nodePath: string; pluginArguments: string[]; evidenceFolder: string };
+type PluginOptions = {
+  nodePath: string;
+  pluginArguments: string[];
+  spotifyUrl: string;
+  evidenceFolder: string;
+};
 
 const stopLimitMs = 3000;
 
-export async function startPlugin({ nodePath, pluginArguments, evidenceFolder }: PluginOptions) {
+export async function startPlugin({
+  nodePath,
+  pluginArguments,
+  spotifyUrl,
+  evidenceFolder,
+}: PluginOptions) {
   const runFolder = await mkdtemp(join(tmpdir(), "av-pilot-verify-"));
   const folder = join(runFolder, basename(pluginFolder));
   const logs = join(folder, "logs");
@@ -21,6 +31,11 @@ export async function startPlugin({ nodePath, pluginArguments, evidenceFolder }:
   const output = await open(join(evidenceFolder, "plugin-output.txt"), "w");
   const child = spawn(nodePath, ["bin/plugin.js", ...pluginArguments], {
     cwd: folder,
+    env: {
+      ...process.env,
+      AV_PILOT_SPOTIFY_ACCOUNTS_URL: spotifyUrl,
+      AV_PILOT_SPOTIFY_API_URL: spotifyUrl,
+    },
     stdio: ["ignore", output.fd, output.fd],
   });
   const exited = once(child, "exit");

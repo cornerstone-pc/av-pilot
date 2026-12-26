@@ -1,6 +1,6 @@
 # Device setup form
 
-The Devices part of the settings panel adds, edits, and removes the X32 mixer and the PTZOptics cameras. The plugin checks each save, and the form shows the reason when the plugin rejects it.
+The Devices part of the settings panel adds, edits, and removes the X32 mixer, the PTZOptics cameras, and the Spotify device. The feature `spotify-sign-in` proves the Spotify device. The plugin checks each save, and the form shows the reason when the plugin rejects it.
 
 ## Sub-features
 

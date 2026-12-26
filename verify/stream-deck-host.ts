@@ -17,6 +17,7 @@ const incomingSchema = z.discriminatedUnion("event", [
     context: z.string(),
     payload: z.object({ state: z.int() }),
   }),
+  z.object({ event: z.literal("openUrl"), payload: z.object({ url: z.url() }) }),
   z.object({ event: z.literal("showAlert"), context: z.string() }),
   z.object({ event: z.literal("showOk"), context: z.string() }),
 ]);
@@ -118,6 +119,7 @@ export function startStreamDeckHost(action: ActionName) {
       case "setState":
         keyState = message.payload.state;
         return;
+      case "openUrl":
       case "showAlert":
       case "showOk":
         return;

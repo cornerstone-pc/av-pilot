@@ -3,6 +3,7 @@ import { deviceFormJourneys } from "./device-form";
 import { fadeFaderJourneys } from "./fade-fader";
 import { muteChannelJourneys } from "./mute-channel";
 import { muteGroupJourneys } from "./mute-group";
+import { spotifySignInJourneys } from "./spotify-sign-in";
 
 export const features = [
   { name: "mute-group", journeys: muteGroupJourneys },
@@ -10,4 +11,5 @@ export const features = [
   { name: "fade-fader", journeys: fadeFaderJourneys },
   { name: "device-form", journeys: deviceFormJourneys },
   { name: "camera-presets", journeys: cameraPresetJourneys },
+  { name: "spotify-sign-in", journeys: spotifySignInJourneys },
 ];

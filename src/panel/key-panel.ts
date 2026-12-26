@@ -48,12 +48,12 @@ export function connectKeyPanel({
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
     const send = (message: object): void => socket.send(JSON.stringify(message));
-    connectDevicesSection(socket, { action, context: uuid });
 
     socket.addEventListener("open", () => {
       send({ event: registerEvent, uuid });
       send({ event: "getGlobalSettings", context: uuid });
     });
+    connectDevicesSection(socket, { action, context: uuid });
 
     socket.addEventListener("message", ({ data }) => {
       const message = globalSettingsMessageSchema.safeParse(JSON.parse(data));
