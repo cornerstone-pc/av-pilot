@@ -117,4 +117,14 @@ export const muteGroupJourneys: Journey[] = [
       await stage.step("Press the key", () => pressToAlert(stage.deck));
     },
   },
+  {
+    id: "multi-action",
+    action: "mute-group",
+    isInMultiAction: true,
+    async run(stage) {
+      const { deck, step } = stage;
+      const x32 = await setUpKey(stage, "Mute");
+      await step("Press the Multi Action", () => pressToState({ deck, x32, group, state: 1 }));
+    },
+  },
 ];

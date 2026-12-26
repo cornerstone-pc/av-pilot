@@ -210,4 +210,23 @@ export const playPauseJourneys: Journey[] = [
       });
     },
   },
+  {
+    id: "multi-action",
+    action: "play-pause",
+    isInMultiAction: true,
+    async run(stage) {
+      const panel = await openSignedInPanel(stage);
+      await configureKey(stage, panel, "Pause");
+      await loadSong(stage, true);
+      await pressToPlayback(stage, "Press the Multi Action", {
+        requests: [pauseRequest],
+        isPlaying: false,
+      });
+      await configureKey(stage, panel, "Play");
+      await pressToPlayback(stage, "Press the Multi Action again", {
+        requests: [playRequest],
+        isPlaying: true,
+      });
+    },
+  },
 ];

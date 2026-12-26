@@ -11,6 +11,7 @@ A key mutes, unmutes, or toggles one mute group of the X32. The key shows the li
 - `panel-reopen` shows the saved choices when the panel opens again.
 - `no-device` shows an alert on a key with no device.
 - `silent-console` shows an alert when the console does not answer.
+- `multi-action` mutes the group on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -29,6 +30,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mute-gr
 - **Panel reopen.** Pick the choices, close the panel, and open it again. Run `bun run verify -- mute-group/panel-reopen`. The panel shows the saved device, group, and mode.
 - **No device.** Press a key that has no device. Run `bun run verify -- mute-group/no-device`. The host gets `showAlert` and no `setState`. The fake gets no packet.
 - **Silent console.** Pick a console that does not answer, then press the key. Run `bun run verify -- mute-group/silent-console`. The host gets `showAlert` and no `setState`.
+- **Multi Action.** Put the action in a Multi Action, pick `Mute`, and press the Multi Action. Run `bun run verify -- mute-group/multi-action`. The press sends one packet with int 1. The group is muted, and the host gets `setState` 1.
 
 ## Gotchas
 
@@ -41,7 +43,6 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mute-gr
 - The app starts the plugin with its own Node.js 24, and shows the action `Set Mute Group` in the list.
 - The key shows the Live icon, the Muted icon, and the alert icon on the hardware.
 - The app keeps the settings of the key and the devices after a restart.
-- A press inside a Multi Action.
 
 ### Unverified until a church-booth smoke test
 

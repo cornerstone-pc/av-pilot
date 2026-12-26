@@ -33,6 +33,7 @@ export type Stage = {
 export type Journey = {
   id: string;
   action: ActionName;
+  isInMultiAction?: boolean;
   run: (stage: Stage) => Promise<void>;
 };
 
@@ -76,7 +77,9 @@ export async function runJourney({
   }
 
   try {
-    const deck = startStreamDeckHost(journey.action);
+    const deck = startStreamDeckHost(journey.action, {
+      isInMultiAction: journey.isInMultiAction,
+    });
     cleanup.add(() => deck.stop(join(evidenceFolder, "host-messages.jsonl")));
     const spotify = await addFake("spotify", startSpotifyFake);
     const pluginOptions = {

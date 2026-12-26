@@ -410,4 +410,13 @@ export const playAtTimestampJourneys: Journey[] = [
       });
     },
   },
+  {
+    id: "multi-action",
+    action: "play-at-timestamp",
+    isInMultiAction: true,
+    async run(stage) {
+      await configureKey(stage, await openSignedInPanel(stage), { startTime: "1:15" });
+      await pressToPlay(stage, { positionMs: 75_000 });
+    },
+  },
 ];

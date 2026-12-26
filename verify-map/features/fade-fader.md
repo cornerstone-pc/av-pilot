@@ -11,6 +11,7 @@ A key fades one strip of the X32 to a level: a channel, an aux input, a bus, or 
 - `panel-reopen` shows the saved choices when the panel opens again.
 - `no-device` shows an alert on a key with no device.
 - `silent-console` shows an alert when the console does not answer.
+- `multi-action` fades the strip on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -28,6 +29,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- fade-fa
 - **Panel reopen.** Type -7.5 dB and 1.5 s, close the panel, and open it again. Run `bun run verify -- fade-fader/panel-reopen`. The panel shows the saved device, strip, level, and duration.
 - **No device.** Press a key that has no device. Run `bun run verify -- fade-fader/no-device`. The host gets `showAlert` and no `showOk`. The fake gets no packet.
 - **Silent console.** Pick a console that does not answer, then press the key. Run `bun run verify -- fade-fader/silent-console`. The host gets `showAlert` and no `showOk`.
+- **Multi Action.** Put the action in a Multi Action, type 0 dB and 3 s, and press the Multi Action. Run `bun run verify -- fade-fader/multi-action`. The host gets `showOk` while the fader is low, and the fader ends at 0 dB.
 
 ## Gotchas
 
