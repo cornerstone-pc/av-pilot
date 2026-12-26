@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { deviceName } from "../profile-fields";
 
+export { createSpotifyClient } from "./client";
+export type { SpotifyTokens, SpotifyTokenStore } from "./sign-in";
+
 export const spotifyProfileSchema = z.object({
   kind: z.literal("spotify"),
   name: deviceName,
