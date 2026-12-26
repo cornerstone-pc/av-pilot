@@ -17,7 +17,10 @@ test("the manifest names a category icon that has both image sizes", () => {
   expect(hasBothImageSizes(manifest.CategoryIcon)).toBe(true);
 });
 
-test("the Mute Channel action names images that have both image sizes", () => {
+test.each([
+  ["Mute Channel", "mute-channel", 3],
+  ["Fade Fader", "fade-fader", 2],
+])("the %s action names images that have both image sizes", (_name, id, imageCount) => {
   const { Actions } = z
     .object({
       Actions: z.array(
@@ -29,9 +32,9 @@ test("the Mute Channel action names images that have both image sizes", () => {
       ),
     })
     .parse(JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8")));
-  const action = Actions.find(({ UUID }) => UUID === "com.cornerstone-pc.av-pilot.mute-channel");
+  const action = Actions.find(({ UUID }) => UUID === `com.cornerstone-pc.av-pilot.${id}`);
   const images = action ? [action.Icon, ...action.States.map(({ Image }) => Image)] : [];
 
-  expect(images).toHaveLength(3);
+  expect(images).toHaveLength(imageCount);
   expect(images.filter((image) => !hasBothImageSizes(image))).toEqual([]);
 });

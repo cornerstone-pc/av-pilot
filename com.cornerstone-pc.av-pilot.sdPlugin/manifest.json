@@ -66,6 +66,19 @@
       ]
     },
     {
+      "Name": "Fade Fader",
+      "UUID": "com.cornerstone-pc.av-pilot.fade-fader",
+      "Icon": "imgs/actions/fade-fader/icon",
+      "Tooltip": "Fades a channel, an aux input, a bus, or Main LR of the X32 to a level.",
+      "PropertyInspectorPath": "ui/fade-fader.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/fade-fader/key"
+        }
+      ]
+    },
+    {
       "Name": "Recall Preset",
       "UUID": "com.cornerstone-pc.av-pilot.recall-preset",
       "Icon": "imgs/actions/recall-preset/icon",

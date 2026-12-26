@@ -7,7 +7,7 @@ type FaderRampsOptions = {
   send: (message: OscMessage) => Promise<SendResult>;
 };
 
-type FaderRamp = { address: string; level: number; durationMs: number };
+type FaderRamp = { address: string; level: number; durationMs: number; onStart?: () => void };
 
 type LevelFailure =
   Extract<QueryResult, { ok: false }> | { ok: false; error: { kind: "unexpected-reply" } };
@@ -42,7 +42,12 @@ export function createFaderRamps({ query, send }: FaderRampsOptions) {
     }
   }
 
-  async function rampFader({ address, level, durationMs }: FaderRamp): Promise<RampResult> {
+  async function rampFader({
+    address,
+    level,
+    durationMs,
+    onStart,
+  }: FaderRamp): Promise<RampResult> {
     if (!(level >= 0 && level <= 1)) {
       return { ok: false, error: { kind: "invalid-message" } };
     }
@@ -74,7 +79,10 @@ export function createFaderRamps({ query, send }: FaderRampsOptions) {
       }
       if (!current.ok) {
         resolve(current);
-      } else if (nearestFaderStep(current.level) === nearestFaderStep(level)) {
+        return;
+      }
+      onStart?.();
+      if (nearestFaderStep(current.level) === nearestFaderStep(level)) {
         resolve({ ok: true });
       } else {
         startSteps(current.level);
