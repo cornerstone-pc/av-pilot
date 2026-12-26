@@ -25,5 +25,6 @@ A test compares the journey ids of each file with the harness.
 ## Features
 
 - [Set Mute Group](./mute-group.md) covers the three modes, the live state, and the alerts of the key.
+- [Mute Channel](./mute-channel.md) covers the strip, the three modes, the live state, and the alerts of the key.
 - [Device setup form](./device-form.md) covers the add, the edit, the removal, and the errors of a device.
 - [Camera presets](./camera-presets.md) covers the recall, the one-second hold of the save, and the preset field.

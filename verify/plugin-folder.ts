@@ -7,6 +7,7 @@ export const pluginFolder = join(repoRoot, "com.cornerstone-pc.av-pilot.sdPlugin
 export const compiledFiles = [
   "bin/plugin.js",
   "bin/mute-group-panel.js",
+  "bin/mute-channel-panel.js",
   "bin/camera-preset-panel.js",
 ];
 
@@ -21,7 +22,7 @@ export const manifest = manifestSchema.parse(
   JSON.parse(readFileSync(join(pluginFolder, "manifest.json"), "utf8")),
 );
 
-export type ActionName = "mute-group" | "recall-preset" | "save-preset";
+export type ActionName = "mute-group" | "mute-channel" | "recall-preset" | "save-preset";
 
 export function actionId(name: ActionName): string {
   return `${manifest.UUID}.${name}`;

@@ -18,7 +18,7 @@ type DeviceFields = {
   port?: number;
 };
 
-type KeyField = "Device" | "Group" | "Mode";
+type KeyField = "Device" | "Group" | "Strip" | "Mode";
 
 const actionLimitMs = 5000;
 

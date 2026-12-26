@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openUdpClient } from "../../test/fakes/clients";
 import type { X32Fake } from "../device-fakes";
 import { loopbackHost } from "../device-host";
 import type { Panel } from "../panel";
@@ -7,8 +8,11 @@ import type { StreamDeckHost } from "../stream-deck-host";
 import { waitUntil } from "../wait";
 
 type MuteState = 0 | 1;
-type KeyChoice = { device: string; group: number; mode: "Mute" | "Unmute" | "Toggle" };
-type KeyPress = { deck: StreamDeckHost; x32: X32Fake; group: number; state: MuteState };
+type KeyChoice = { device: string; mode: "Mute" | "Unmute" | "Toggle" } & (
+  { group: number } | { strip: string }
+);
+type KeyPress = { deck: StreamDeckHost; x32: X32Fake; state: MuteState };
+type MuteTarget = { name: string; packet: string; isMuted: () => boolean };
 
 export const x32Name = "Main X32";
 
@@ -22,7 +26,7 @@ export function countSince(deck: StreamDeckHost, mark: number, event: string): n
   return deck.receivedSince(mark).filter((message) => message.event === event).length;
 }
 
-export function lastState(deck: StreamDeckHost, mark: number): number | undefined {
+function lastState(deck: StreamDeckHost, mark: number): number | undefined {
   return deck
     .receivedSince(mark)
     .flatMap((message) => (message.event === "setState" ? [message.payload.state] : []))
@@ -43,7 +47,7 @@ export async function addX32(panel: Panel, name: string, port: number): Promise<
 async function pickField(
   deck: StreamDeckHost,
   panel: Panel,
-  [field, label]: ["Device" | "Group" | "Mode", string],
+  [field, label]: ["Device" | "Group" | "Strip" | "Mode", string],
   answer: "setState" | "showAlert",
 ): Promise<void> {
   if ((await panel.selected(field)) === label) {
@@ -60,26 +64,58 @@ async function pickField(
 export async function configureKey(
   { deck }: Stage,
   panel: Panel,
-  { device, group, mode }: KeyChoice,
+  choice: KeyChoice,
   answer: "setState" | "showAlert" = "setState",
 ): Promise<string> {
-  await pickField(deck, panel, ["Device", device], answer);
-  await pickField(deck, panel, ["Group", String(group)], answer);
-  await pickField(deck, panel, ["Mode", mode], answer);
+  await pickField(deck, panel, ["Device", choice.device], answer);
+  await pickField(
+    deck,
+    panel,
+    "strip" in choice ? ["Strip", choice.strip] : ["Group", String(choice.group)],
+    answer,
+  );
+  await pickField(deck, panel, ["Mode", choice.mode], answer);
   await panel.screenshot("key-settings");
   return `the host got setSettings, and the plugin answered with ${answer}`;
 }
 
-export async function pressToState({ deck, x32, group, state }: KeyPress): Promise<string> {
+export async function changeAtConsole(
+  { deck }: Stage,
+  x32: X32Fake,
+  { packet, state }: { packet: string; state: MuteState },
+): Promise<string> {
+  await waitUntil("the plugin subscribes to the X32", x32.hasSubscriber);
+  const mark = deck.mark();
+  const console = await openUdpClient(x32.port);
+  console.send(Buffer.from(packet, "hex"));
+  await waitUntil(`the host gets setState ${state}`, () => lastState(deck, mark) === state);
+  await console.close();
+  return `the host got setState ${state} with no key press`;
+}
+
+export async function pressToMuteState(
+  { deck, x32, state }: KeyPress,
+  { name, packet, isMuted }: MuteTarget,
+): Promise<string> {
   const mark = deck.mark();
   const firstPacket = x32.packetCount();
   deck.pressKey();
   await waitUntil(`the host gets setState ${state}`, () => lastState(deck, mark) === state);
-  const packet = muteGroupPacket(group, state);
   assert.deepEqual(x32.writesSince(firstPacket), [packet], "The packets at the X32 differ");
-  assert.equal(x32.isMuteGroupActive(group), state === 1, "The mute group of the X32 differs");
+  assert.equal(isMuted(), state === 1, `The state of ${name} at the X32 differs`);
   assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
-  return `packet ${packet}, group ${group} is ${state === 1 ? "muted" : "live"}, setState ${state}`;
+  return `packet ${packet}, ${name} is ${state === 1 ? "muted" : "live"}, setState ${state}`;
+}
+
+export async function pressToState({
+  group,
+  ...press
+}: KeyPress & { group: number }): Promise<string> {
+  return await pressToMuteState(press, {
+    name: `group ${group}`,
+    packet: muteGroupPacket(group, press.state),
+    isMuted: () => press.x32.isMuteGroupActive(group),
+  });
 }
 
 export async function pressToAlert(deck: StreamDeckHost): Promise<string> {

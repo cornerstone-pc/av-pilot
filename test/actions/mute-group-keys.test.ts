@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import {
-  createMuteGroupKeys,
-  type KeyPort,
-  type MuteGroupFailure,
-  type MuteState,
-  oppositeState,
-  toMuteState,
-} from "../../src/actions/mute-group-keys";
-import { createX32Client, type OscMessage } from "../../src/devices/x32";
+import { createMuteGroupKeys, type MuteGroupFailure } from "../../src/actions/mute-group-keys";
+import { createX32Client } from "../../src/devices/x32";
 import { openSilentUdpServer, openUdpClient } from "../fakes/clients";
+import { recordMuteKey } from "../fakes/mute-key";
 import { startX32Server } from "../fakes/x32-server";
 
 type Server = Awaited<ReturnType<typeof startX32Server>>;
@@ -21,58 +15,6 @@ const queryPacket = Buffer.from("/config/mute/2\0\0");
 const mute = { device: "X32", group: 2, mode: "mute" } as const;
 const unmute = { ...mute, mode: "unmute" } as const;
 const toggle = { ...mute, mode: "toggle" } as const;
-
-function recordKey() {
-  const states: MuteState[] = [];
-  const waiting = new Set<() => void>();
-  let alerts = 0;
-  const port: KeyPort = {
-    setState(state) {
-      states.push(state);
-      for (const resolve of waiting) {
-        resolve();
-      }
-    },
-    showAlert() {
-      alerts += 1;
-    },
-  };
-  return {
-    port,
-    alerts: () => alerts,
-    state: () => states.at(-1),
-    async waitForState(state: MuteState): Promise<void> {
-      while (states.at(-1) !== state) {
-        const { promise, resolve } = Promise.withResolvers<void>();
-        waiting.add(resolve);
-        await promise;
-        waiting.delete(resolve);
-      }
-    },
-  };
-}
-
-describe("toMuteState", () => {
-  it.each<[string, OscMessage["args"], MuteState | undefined]>([
-    ["int 0", [{ type: "i", value: 0 }], 0],
-    ["int 1", [{ type: "i", value: 1 }], 1],
-    ["int 2", [{ type: "i", value: 2 }], undefined],
-    ["a float", [{ type: "f", value: 1 }], undefined],
-    ["a string", [{ type: "s", value: "ON" }], undefined],
-    ["no argument", [], undefined],
-  ])("reads %s", (_case, args, state) => {
-    expect(toMuteState(args)).toBe(state);
-  });
-});
-
-describe("oppositeState", () => {
-  it.each<[MuteState, MuteState]>([
-    [0, 1],
-    [1, 0],
-  ])("turns %i into %i", (state, opposite) => {
-    expect(oppositeState(state)).toBe(opposite);
-  });
-});
 
 describe("createMuteGroupKeys", () => {
   let server: Server;
@@ -127,7 +69,7 @@ describe("createMuteGroupKeys", () => {
 
   it("shows the state of the console when a key appears", async () => {
     await changeOnConsole(activatePacket);
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, mute);
 
     expect(key.state()).toBe(1);
@@ -135,7 +77,7 @@ describe("createMuteGroupKeys", () => {
   });
 
   it("sends int 1 on each mute press", async () => {
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, mute);
     await keys.press(key.port, mute);
 
@@ -151,7 +93,7 @@ describe("createMuteGroupKeys", () => {
 
   it("sends int 0 on an unmute press", async () => {
     await changeOnConsole(activatePacket);
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, unmute);
     await keys.press(key.port, unmute);
 
@@ -164,7 +106,7 @@ describe("createMuteGroupKeys", () => {
     ["muted", activatePacket, deactivatePacket, 0],
   ] as const)("toggles a group that is %s", async (_case, held, sent, state) => {
     await changeOnConsole(held);
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, toggle);
     await keys.press(key.port, toggle);
 
@@ -179,7 +121,7 @@ describe("createMuteGroupKeys", () => {
     [toggle, activatePacket, deactivatePacket],
   ])("sends the packet of a key that never appeared: %j", async (settings, held, sent) => {
     await changeOnConsole(held);
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.press(key.port, settings);
 
     expect(writes()).toEqual([held, sent]);
@@ -187,7 +129,7 @@ describe("createMuteGroupKeys", () => {
   });
 
   it("uses the settings of the press, not the shown settings", async () => {
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, { ...unmute, group: 3 });
     await keys.press(key.port, mute);
 
@@ -195,9 +137,9 @@ describe("createMuteGroupKeys", () => {
   });
 
   it("flips each key of the group when the console changes", async () => {
-    const muteKey = recordKey();
-    const unmuteKey = recordKey();
-    const otherGroupKey = recordKey();
+    const muteKey = recordMuteKey();
+    const unmuteKey = recordMuteKey();
+    const otherGroupKey = recordMuteKey();
     await keys.show("mute", muteKey.port, mute);
     await keys.show("unmute", unmuteKey.port, unmute);
     await keys.show("other", otherGroupKey.port, { ...mute, group: 3 });
@@ -212,8 +154,8 @@ describe("createMuteGroupKeys", () => {
   });
 
   it("does not change a hidden key", async () => {
-    const hidden = recordKey();
-    const visible = recordKey();
+    const hidden = recordMuteKey();
+    const visible = recordMuteKey();
     await keys.show("hidden", hidden.port, mute);
     await keys.show("visible", visible.port, mute);
     keys.hide("hidden");
@@ -228,7 +170,7 @@ describe("createMuteGroupKeys", () => {
     const silent = await openSilentUdpServer();
     silentServers.push(silent);
     await keys.setProfiles([profile(silent)]);
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, mute);
     await keys.press(key.port, mute);
 
@@ -245,7 +187,7 @@ describe("createMuteGroupKeys", () => {
     ["no settings", {}, "invalid-settings"],
     ["a device with no profile", { ...mute, device: "Monitor X32" }, "unknown-device"],
   ])("shows the alert on a press with %s", async (_case, settings, kind) => {
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, settings);
     const alerts = key.alerts();
     await keys.press(key.port, settings);
@@ -256,7 +198,7 @@ describe("createMuteGroupKeys", () => {
   });
 
   it("waits for the device profiles before it reads the console", async () => {
-    const key = recordKey();
+    const key = recordMuteKey();
     const starting = createKeys();
     await starting.show("key", key.port, mute);
 
@@ -275,7 +217,7 @@ describe("createMuteGroupKeys", () => {
     const [changedClient, keptClient] = clients;
 
     await keys.setProfiles([kept, profile(second)]);
-    const key = recordKey();
+    const key = recordMuteKey();
     await keys.show("key", key.port, mute);
     await keys.press(key.port, mute);
 

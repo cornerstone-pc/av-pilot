@@ -29,6 +29,7 @@ export async function startX32Fake() {
     writesSince,
     isMuteGroupActive: (group: number): boolean =>
       server.isMuteGroupActive(`/config/mute/${group}`),
+    isMuted: (onAddress: string): boolean => server.isMuted(onAddress),
     packetLog: () =>
       server.packets().map(({ raw, decoded, receivedAtMs }) => ({
         atMs: receivedAtMs,
