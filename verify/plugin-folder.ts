@@ -9,6 +9,7 @@ export const compiledFiles = [
   "bin/mute-group-panel.js",
   "bin/mute-channel-panel.js",
   "bin/fade-fader-panel.js",
+  "bin/raw-osc-panel.js",
   "bin/camera-preset-panel.js",
 ];
 
@@ -24,7 +25,7 @@ export const manifest = manifestSchema.parse(
 );
 
 export type ActionName =
-  "mute-group" | "mute-channel" | "fade-fader" | "recall-preset" | "save-preset";
+  "mute-group" | "mute-channel" | "fade-fader" | "raw-osc" | "recall-preset" | "save-preset";
 
 export function actionId(name: ActionName): string {
   return `${manifest.UUID}.${name}`;
