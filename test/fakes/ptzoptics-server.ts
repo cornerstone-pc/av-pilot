@@ -462,7 +462,7 @@ function runVisca(state: CameraState, command: ViscaCommand): Buffer[] {
   }
 }
 
-function boundPort(address: AddressInfo | string | null): number {
+export function boundPort(address: AddressInfo | string | null): number {
   if (address === null || typeof address === "string") {
     throw new Error("The server has no network port");
   }
