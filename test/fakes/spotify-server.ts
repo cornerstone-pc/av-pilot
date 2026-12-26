@@ -48,6 +48,7 @@ const host = "127.0.0.1";
 const accessTokenSeconds = 3600;
 const noContent: Reply = { status: 204 };
 const notFound = apiError(404, "Service not found");
+const restrictionViolated = apiError(403, "Player command failed: Restriction violated", "UNKNOWN");
 const invalidGrant: Reply = { status: 400, body: { error: "invalid_grant" } };
 const invalidRequest: Reply = { status: 400, body: { error: "invalid_request" } };
 
@@ -272,8 +273,8 @@ export async function startSpotifyServer({
     }
     const { context_uri: contextUri, offset, position_ms: positionMs } = command;
     if (contextUri === undefined) {
-      if (playback === null) {
-        return apiError(403, "Player command failed: Restriction violated", "UNKNOWN");
+      if (playback === null || (playback.isPlaying && positionMs === undefined)) {
+        return restrictionViolated;
       }
       playback = {
         ...playback,
@@ -293,9 +294,10 @@ export async function startSpotifyServer({
   }
 
   function pause(): Reply {
-    if (playback !== null) {
-      playback = { ...playback, isPlaying: false };
+    if (playback === null || !playback.isPlaying) {
+      return restrictionViolated;
     }
+    playback = { ...playback, isPlaying: false };
     return noContent;
   }
 
@@ -409,6 +411,9 @@ export async function startSpotifyServer({
     grantedScope: (accessToken: string): string | undefined => accessGrants.get(accessToken)?.scope,
     setConditions(changes: Partial<Conditions>): void {
       conditions = { ...conditions, ...changes };
+    },
+    setPlayback(next: Playback | null): void {
+      playback = next;
     },
     expireRefreshTokens(): void {
       refreshGrants.clear();

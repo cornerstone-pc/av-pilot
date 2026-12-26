@@ -20,7 +20,7 @@ const linkErrors = {
   "Start time": "Type a start time such as 1:15, or leave it empty.",
 };
 
-async function openSignedInPanel(stage: Stage): Promise<Panel> {
+export async function openSignedInPanel(stage: Stage): Promise<Panel> {
   const panel = await stage.openPanel();
   await stage.step("Add a Spotify device", () => addSpotify(panel));
   await stage.step("Sign in", () => signIn(stage, panel));

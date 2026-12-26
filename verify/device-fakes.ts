@@ -86,7 +86,14 @@ export async function startSpotifyFake() {
         .requests()
         .filter(({ method, url }) => method === "PUT" && url.startsWith("/v1/me/player/play"))
         .map(({ url, body }) => ({ url, body })),
+    playerRequests: (): string[] =>
+      server
+        .requests()
+        .filter(({ url }) => url.startsWith("/v1/me/player"))
+        .map(({ method, url, body }) => `${method} ${url} ${body}`.trimEnd()),
     playback: () => server.playback(),
+    setPlayback: (playback: Parameters<typeof server.setPlayback>[0]): void =>
+      server.setPlayback(playback),
     setConditions: (changes: Parameters<typeof server.setConditions>[0]): void =>
       server.setConditions(changes),
     endSignIns: (): void => server.reset(),
