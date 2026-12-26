@@ -47,6 +47,25 @@
       ]
     },
     {
+      "Name": "Mute Channel",
+      "UUID": "com.cornerstone-pc.av-pilot.mute-channel",
+      "Icon": "imgs/actions/mute-channel/icon",
+      "Tooltip": "Mutes, unmutes, or toggles a channel, an aux input, a bus, or Main LR of the X32.",
+      "PropertyInspectorPath": "ui/mute-channel.html",
+      "Controllers": ["Keypad"],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Name": "Live",
+          "Image": "imgs/actions/mute-channel/live"
+        },
+        {
+          "Name": "Muted",
+          "Image": "imgs/actions/mute-channel/muted"
+        }
+      ]
+    },
+    {
       "Name": "Recall Preset",
       "UUID": "com.cornerstone-pc.av-pilot.recall-preset",
       "Icon": "imgs/actions/recall-preset/icon",

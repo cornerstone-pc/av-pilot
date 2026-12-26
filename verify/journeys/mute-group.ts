@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { openUdpClient } from "../../test/fakes/clients";
 import type { X32Fake } from "../device-fakes";
 import type { Journey, Stage } from "../stage";
 import { waitUntil } from "../wait";
 import {
   addX32,
+  changeAtConsole,
   configureKey,
-  lastState,
   muteGroupPacket,
   pressToAlert,
   pressToState,
@@ -23,16 +22,6 @@ async function setUpKey(stage: Stage, mode: "Mute" | "Unmute" | "Toggle"): Promi
     configureKey(stage, panel, { device: x32Name, group, mode }),
   );
   return x32;
-}
-
-async function changeAtConsole({ deck }: Stage, x32: X32Fake, state: 0 | 1): Promise<string> {
-  await waitUntil("the plugin subscribes to the X32", x32.hasSubscriber);
-  const mark = deck.mark();
-  const console = await openUdpClient(x32.port);
-  console.send(Buffer.from(muteGroupPacket(group, state), "hex"));
-  await waitUntil(`the host gets setState ${state}`, () => lastState(deck, mark) === state);
-  await console.close();
-  return `the host got setState ${state} with no key press`;
 }
 
 export const muteGroupJourneys: Journey[] = [
@@ -52,7 +41,9 @@ export const muteGroupJourneys: Journey[] = [
     async run(stage) {
       const { deck, step } = stage;
       const x32 = await setUpKey(stage, "Unmute");
-      await step("Mute the group at the console", () => changeAtConsole(stage, x32, 1));
+      await step("Mute the group at the console", () =>
+        changeAtConsole(stage, x32, { packet: muteGroupPacket(group, 1), state: 1 }),
+      );
       await step("Press the key", () => pressToState({ deck, x32, group, state: 0 }));
     },
   },
@@ -71,8 +62,12 @@ export const muteGroupJourneys: Journey[] = [
     action: "mute-group",
     async run(stage) {
       const x32 = await setUpKey(stage, "Mute");
-      await stage.step("Mute the group at the console", () => changeAtConsole(stage, x32, 1));
-      await stage.step("Unmute the group at the console", () => changeAtConsole(stage, x32, 0));
+      await stage.step("Mute the group at the console", () =>
+        changeAtConsole(stage, x32, { packet: muteGroupPacket(group, 1), state: 1 }),
+      );
+      await stage.step("Unmute the group at the console", () =>
+        changeAtConsole(stage, x32, { packet: muteGroupPacket(group, 0), state: 0 }),
+      );
     },
   },
   {

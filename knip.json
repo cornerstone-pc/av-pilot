@@ -3,6 +3,7 @@
   "entry": [
     "src/plugin.ts",
     "src/panel/mute-group.ts",
+    "src/panel/mute-channel.ts",
     "src/panel/camera-preset.ts",
     "test/**/*.test.ts"
   ],
