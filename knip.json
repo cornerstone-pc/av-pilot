@@ -7,6 +7,7 @@
     "src/panel/fade-fader.ts",
     "src/panel/raw-osc.ts",
     "src/panel/play-at-timestamp.ts",
+    "src/panel/play-pause.ts",
     "src/panel/camera-preset.ts",
     "test/**/*.test.ts"
   ],

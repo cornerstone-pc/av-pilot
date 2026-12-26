@@ -22,6 +22,7 @@ test.each([
   ["Fade Fader", "fade-fader", 2],
   ["Raw OSC", "raw-osc", 2],
   ["Play at Timestamp", "play-at-timestamp", 2],
+  ["Play or Pause", "play-pause", 2],
 ])("the %s action names images that have both image sizes", (_name, id, imageCount) => {
   const { Actions } = z
     .object({

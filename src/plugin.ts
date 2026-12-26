@@ -4,6 +4,7 @@ import { FadeFaderAction } from "./actions/fade-fader";
 import { MuteChannelAction } from "./actions/mute-channel";
 import { MuteGroupAction } from "./actions/mute-group";
 import { PlayAtTimestampAction } from "./actions/play-at-timestamp";
+import { PlayPauseAction } from "./actions/play-pause";
 import { RawOscAction } from "./actions/raw-osc";
 import { parseDeviceProfiles } from "./config/devices";
 import { createQueue } from "./config/queue";
@@ -59,6 +60,10 @@ const spotifySignIn = createSpotifySignIn({
   reportFailure: (error) => spotifyLogger.error("Spotify sign-in failed", error),
 });
 const playAtTimestampAction = new PlayAtTimestampAction(
+  spotifyClients,
+  () => void spotifySignIn.publishStatus().catch(logPanelFailure),
+);
+const playPauseAction = new PlayPauseAction(
   spotifyClients,
   () => void spotifySignIn.publishStatus().catch(logPanelFailure),
 );
@@ -139,6 +144,7 @@ streamDeck.actions.registerAction(muteChannelAction);
 streamDeck.actions.registerAction(fadeFaderAction);
 streamDeck.actions.registerAction(rawOscAction);
 streamDeck.actions.registerAction(playAtTimestampAction);
+streamDeck.actions.registerAction(playPauseAction);
 streamDeck.actions.registerAction(recallPresetAction);
 streamDeck.actions.registerAction(savePresetAction);
 

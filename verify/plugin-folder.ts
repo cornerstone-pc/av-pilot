@@ -11,6 +11,7 @@ export const compiledFiles = [
   "bin/fade-fader-panel.js",
   "bin/raw-osc-panel.js",
   "bin/play-at-timestamp-panel.js",
+  "bin/play-pause-panel.js",
   "bin/camera-preset-panel.js",
 ];
 
@@ -31,6 +32,7 @@ export type ActionName =
   | "fade-fader"
   | "raw-osc"
   | "play-at-timestamp"
+  | "play-pause"
   | "recall-preset"
   | "save-preset";
 

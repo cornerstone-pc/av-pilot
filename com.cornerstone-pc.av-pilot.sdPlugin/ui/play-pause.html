@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Play or Pause</title>
+    <style>
+      body {
+        margin: 12px;
+        background: #2d2d2d;
+        color: #d8d8d8;
+        font: 12px sans-serif;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      select {
+        min-width: 0;
+        padding: 4px;
+        border: 0;
+        background: #3d3d3d;
+        color: inherit;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <label>
+      Device
+      <select id="device"></select>
+    </label>
+    <label>
+      Mode
+      <select id="mode">
+        <option value="play">Play</option>
+        <option value="pause">Pause</option>
+        <option value="toggle">Toggle</option>
+      </select>
+    </label>
+    <section id="devices"></section>
+    <script src="../bin/play-pause-panel.js"></script>
+  </body>
+</html>
