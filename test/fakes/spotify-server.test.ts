@@ -19,6 +19,9 @@ const noActiveDevice = {
 const premiumRequired = {
   error: { status: 403, message: expect.any(String), reason: "PREMIUM_REQUIRED" },
 };
+const restrictionViolated = {
+  error: { status: 403, message: expect.any(String), reason: "UNKNOWN" },
+};
 const accessTokenExpired = { error: { status: 401, message: "The access token expired" } };
 
 const grantSchema = z.object({ access_token: z.string(), refresh_token: z.string() });
@@ -277,6 +280,28 @@ describe("startSpotifyServer", () => {
 
       expect((await callApi(token, "PUT", "/me/player/play")).status).toBe(204);
       expect(server.playback()).toMatchObject({ positionMs: 5000, isPlaying: true });
+    });
+
+    it.each([
+      ["a pause with nothing loaded", "/me/player/pause", null],
+      [
+        "a pause of a paused track",
+        "/me/player/pause",
+        { contextUri: offering, track: firstSong, positionMs: 5000, isPlaying: false },
+      ],
+      [
+        "a resume of a track that plays",
+        "/me/player/play",
+        { contextUri: offering, track: firstSong, positionMs: 5000, isPlaying: true },
+      ],
+    ])("answers 403 to %s", async (_case, path, playback) => {
+      server.setPlayback(playback);
+
+      const response = await callApi(token, "PUT", path);
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual(restrictionViolated);
+      expect(server.playback()).toEqual(playback);
     });
 
     it.each(["/me/player/play", "/me/player/pause"])(
