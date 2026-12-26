@@ -1,4 +1,5 @@
 import { createSocket } from "node:dgram";
+import { createFaderRamps } from "./fader-ramps";
 import { decodeOscMessage, encodeOscMessage, type OscMessage } from "./osc";
 
 type X32ClientOptions = {
@@ -8,15 +9,15 @@ type X32ClientOptions = {
   renewIntervalMs?: number;
 };
 
-type SendFailure = {
+export type SendFailure = {
   ok: false;
   error:
     { kind: "invalid-message" } | { kind: "send-failed"; message: string } | { kind: "closed" };
 };
 
-type SendResult = { ok: true } | SendFailure;
+export type SendResult = { ok: true } | SendFailure;
 
-type QueryResult =
+export type QueryResult =
   { ok: true; args: OscMessage["args"] } | SendFailure | { ok: false; error: { kind: "timeout" } };
 
 type PendingQuery = { address: string; resolve: (result: QueryResult) => void };
@@ -42,6 +43,7 @@ export function createX32Client({
   const pendingSends = new Set<(result: SendResult) => void>();
   const pendingQueries = new Set<PendingQuery>();
   const subscriptions = new Set<Subscription>();
+  const faderRamps = createFaderRamps({ query, send });
   let renewal: NodeJS.Timeout | undefined;
   let isClosed = false;
 
@@ -120,6 +122,7 @@ export function createX32Client({
       isClosed = true;
       stopRenewal();
       subscriptions.clear();
+      faderRamps.stopAll(closedFailure);
       failPendingSends(closedFailure);
       for (const { resolve } of pendingQueries) {
         resolve(closedFailure);
@@ -147,5 +150,6 @@ export function createX32Client({
     }
   });
 
-  return { send, query, subscribe, close };
+  const { rampFader, cancelFaderRamp } = faderRamps;
+  return { send, query, subscribe, rampFader, cancelFaderRamp, close };
 }
