@@ -49,8 +49,15 @@ const applicationInfo = JSON.stringify({
 
 export type StreamDeckHost = ReturnType<typeof startStreamDeckHost>;
 
-export function startStreamDeckHost(action: ActionName) {
+export function startStreamDeckHost(
+  action: ActionName,
+  { isInMultiAction = false }: { isInMultiAction?: boolean } = {},
+) {
   const key = { action: actionId(action), context: "key-1", device: deckId };
+  const placement = isInMultiAction
+    ? { isInMultiAction }
+    : { isInMultiAction, coordinates: { column: 0, row: 0 } };
+  const gesture = isInMultiAction ? { userDesiredState: 0 } : {};
   const log: LogEntry[] = [];
   const clients = new Map<Client, Socket>();
   let globalSettings: Json = {};
@@ -66,19 +73,27 @@ export function startStreamDeckHost(action: ActionName) {
     }
   }
 
-  function sendKeyEvent(event: string): void {
+  function sendKeyEvent(event: string, details: object = {}): void {
     send("plugin", {
       event,
       ...key,
       payload: {
         settings: keySettings,
         controller: "Keypad",
-        coordinates: { column: 0, row: 0 },
-        isInMultiAction: false,
+        ...placement,
         state: keyState,
         resources: {},
+        ...details,
       },
     });
+  }
+
+  function holdKey(): void {
+    sendKeyEvent("keyDown", gesture);
+  }
+
+  function releaseKey(): void {
+    sendKeyEvent("keyUp", gesture);
   }
 
   function clientOf(socket: Socket): Client {
@@ -181,7 +196,7 @@ export function startStreamDeckHost(action: ActionName) {
       applicationInfo,
       JSON.stringify({
         ...key,
-        payload: { settings: keySettings, coordinates: { column: 0, row: 0 } },
+        payload: { settings: keySettings, ...placement },
       }),
     ],
     isConnected: (client: Client): boolean => clients.has(client),
@@ -191,11 +206,11 @@ export function startStreamDeckHost(action: ActionName) {
     receivedSince: (mark: number): IncomingMessage[] =>
       log.slice(mark).flatMap((entry) => (entry.to === "host" ? [entry.message] : [])),
     placeKey: (): void => sendKeyEvent("willAppear"),
-    holdKey: (): void => sendKeyEvent("keyDown"),
-    releaseKey: (): void => sendKeyEvent("keyUp"),
+    holdKey,
+    releaseKey,
     pressKey(): void {
-      sendKeyEvent("keyDown");
-      sendKeyEvent("keyUp");
+      holdKey();
+      releaseKey();
     },
     async stop(logFile: string): Promise<void> {
       await server.stop(true);

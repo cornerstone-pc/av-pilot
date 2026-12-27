@@ -67,6 +67,15 @@ async function waitForMark(
   assert.equal(countSince(deck, mark, other), 0, `The host got ${other}`);
 }
 
+async function pressToPreset(deck: StreamDeckHost, camera: CameraFake): Promise<string> {
+  const mark = deck.mark();
+  deck.pressKey();
+  await waitForMark(deck, mark, "showOk");
+  assert.deepEqual(camera.packets(), [recallPacket], "The packets at the camera differ");
+  assert.equal(camera.state().lastPreset, preset, "The camera is at another preset");
+  return `packet ${recallPacket}, the camera is at preset ${preset}, showOk`;
+}
+
 export const cameraPresetJourneys: Journey[] = [
   {
     id: "recall",
@@ -74,14 +83,7 @@ export const cameraPresetJourneys: Journey[] = [
     async run(stage) {
       const { deck, step } = stage;
       const camera = await setUpKey(stage, false);
-      await step("Press the key", async () => {
-        const mark = deck.mark();
-        deck.pressKey();
-        await waitForMark(deck, mark, "showOk");
-        assert.deepEqual(camera.packets(), [recallPacket], "The packets at the camera differ");
-        assert.equal(camera.state().lastPreset, preset, "The camera is at another preset");
-        return `packet ${recallPacket}, the camera is at preset ${preset}, showOk`;
-      });
+      await step("Press the key", () => pressToPreset(deck, camera));
     },
   },
   {
@@ -184,6 +186,16 @@ export const cameraPresetJourneys: Journey[] = [
         assert.deepEqual(shown, [cameraName, String(preset)], "The key lost its settings");
         return `the panel shows ${shown.join(", ")}`;
       });
+    },
+  },
+  {
+    id: "recall-multi-action",
+    action: "recall-preset",
+    isInMultiAction: true,
+    async run(stage) {
+      const { deck, step } = stage;
+      const camera = await setUpKey(stage, false);
+      await step("Press the Multi Action", () => pressToPreset(deck, camera));
     },
   },
 ];

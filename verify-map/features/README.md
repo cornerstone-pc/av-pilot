@@ -12,6 +12,7 @@ This folder holds one recipe per feature of the plugin. Read this file first. Th
 
 - A step uses the control that the volunteer uses, by its label. No step writes the settings directly.
 - A key press is the `keyDown` and `keyUp` message that the Stream Deck app sends.
+- A journey with `isInMultiAction` drives a child of a Multi Action. The host sends `willAppear` before the press, with `isInMultiAction` true and no `coordinates`. The host has one child, so the order of two children stays a test in the real app.
 - A proof is the packet at the fake, the state of the fake, and the message at the host. A screenshot alone is no proof.
 - A device host is always `127.0.0.1`. The harness refuses each other host.
 - A failed journey is a failed proof. Never weaken a journey to make it pass.

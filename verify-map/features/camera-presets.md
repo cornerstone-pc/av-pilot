@@ -9,6 +9,7 @@ Two actions control the presets of a PTZOptics camera. `Recall Preset` moves the
 - `save` saves the position one time after a hold of one second.
 - `save-short-press` saves nothing on a short press and shows an alert.
 - `invalid-preset` shows an error line for a preset that no camera has, and keeps the saved preset.
+- `recall-multi-action` moves the camera to the preset on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -25,6 +26,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- camera-
 - **Save.** Move the camera, then hold the key for one second. Run `bun run verify -- camera-presets/save`. The fake gets the one packet `8101043f0105ff` while the key is down, and preset 5 holds the position. The host gets `showOk`. The release sends nothing more.
 - **Short press of Save Preset.** Press the key and release it at once. Run `bun run verify -- camera-presets/save-short-press`. The host gets `showAlert`. The fake gets no packet and saves no preset.
 - **Invalid preset.** Type preset 90, then 5.5. Run `bun run verify -- camera-presets/invalid-preset`. The panel shows one error line, and the host gets no `setSettings`. The panel shows preset 5 when it opens again.
+- **Recall in a Multi Action.** Put `Recall Preset` in a Multi Action, type preset 5, and press the Multi Action. Run `bun run verify -- camera-presets/recall-multi-action`. The fake gets the one packet `8101043f0205ff` and is at preset 5. The host gets `showOk`.
 
 ## Gotchas
 
@@ -39,7 +41,6 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- camera-
 - The app shows `Recall Preset` and `Save Preset` in the list, with their icons.
 - The key shows the OK mark and the alert on the hardware, and the OK mark shows while the key is still down.
 - The app sends `keyUp` at the real release of the key, and not before it.
-- A press of `Recall Preset` inside a Multi Action moves the camera.
 - The panel saves a preset when the volunteer types it and then selects another key at once.
 
 ### Unverified until a church-booth smoke test

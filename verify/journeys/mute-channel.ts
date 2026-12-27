@@ -130,4 +130,17 @@ export const muteChannelJourneys: Journey[] = [
       await stage.step("Press the key", () => pressToAlert(stage.deck));
     },
   },
+  {
+    id: "multi-action",
+    action: "mute-channel",
+    isInMultiAction: true,
+    async run(stage) {
+      const { step } = stage;
+      const x32 = await setUpKey(stage, "Unmute");
+      await step("Mute the strip at the console", () =>
+        changeAtConsole(stage, x32, { packet: stripPacket(1), state: 1 }),
+      );
+      await step("Press the Multi Action", () => pressStrip(stage, x32, 0));
+    },
+  },
 ];

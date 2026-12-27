@@ -13,6 +13,7 @@ A key plays, pauses, or toggles the playback of Spotify. Play resumes the playba
 - `not-signed-in` shows an alert and logs `not-signed-in` with no sign-in.
 - `sign-in-ended` shows an alert, logs `sign-in-ended`, and shows `Not signed in` in the open panel.
 - `panel-reopen` shows the saved device and mode again.
+- `multi-action` pauses the song, then plays it, on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -34,6 +35,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- play-pa
 - **Not signed in.** Add the device with no sign-in, then press the key. Run `bun run verify -- play-pause/not-signed-in`. The host gets `showAlert`, the log shows `not-signed-in`, and the fake gets no request.
 - **Sign-in ended.** The fake forgets the sign-in, then press the key. Run `bun run verify -- play-pause/sign-in-ended`. The host gets `showAlert`, the log shows `sign-in-ended`, and the open panel shows `Not signed in`.
 - **Panel reopen.** Pick the choices, close the panel, and open it again. Run `bun run verify -- play-pause/panel-reopen`. The panel shows the saved device and mode.
+- **Multi Action.** Put the action in a Multi Action, pick `Pause`, and press the Multi Action. Then pick `Play` and press it again. Run `bun run verify -- play-pause/multi-action`. The first press sends only the pause, and the second press sends only the play.
 
 ## Gotchas
 
@@ -46,7 +48,6 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- play-pa
 
 - The app shows the action `Play or Pause` in the list, with its icon.
 - The key shows the OK mark and the alert on the hardware.
-- The modes `Play` and `Pause` work inside a Multi Action.
 
 ### Unverified until a church-booth smoke test
 

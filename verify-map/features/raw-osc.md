@@ -11,6 +11,7 @@ A key sends one OSC message to the X32: an address and up to four arguments. It 
 - `panel-reopen` shows the saved message when the panel opens again.
 - `no-device` shows an alert on a key with no device.
 - `silent-console` shows the OK mark when the console does not answer.
+- `multi-action` sends the message on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -30,6 +31,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- raw-osc
 - **Panel reopen.** Type a message, close the panel, and open it again. Run `bun run verify -- raw-osc/panel-reopen`. The panel shows the saved device, address, type, and value.
 - **No device.** Press a key that has no device. Run `bun run verify -- raw-osc/no-device`. The host gets `showAlert` and no `showOk`. The fake gets no packet.
 - **Silent console.** Pick a console that does not answer, then press the key. Run `bun run verify -- raw-osc/silent-console`. The host gets `showOk` and no `showAlert`.
+- **Multi Action.** Put the action in a Multi Action, type the message of `float`, and press the Multi Action. Run `bun run verify -- raw-osc/multi-action`. The fake gets that one packet, and the host gets `showOk`.
 
 ## Gotchas
 
@@ -46,7 +48,6 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- raw-osc
 
 - The app shows the action `Raw OSC` in the list, with its icon.
 - The key shows the OK mark and the alert on the hardware.
-- A press inside a Multi Action sends the message.
 
 ### Unverified until a church-booth smoke test
 

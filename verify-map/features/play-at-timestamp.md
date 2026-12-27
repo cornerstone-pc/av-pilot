@@ -20,6 +20,7 @@ A key starts one track of one Spotify playlist at a start time. With `Random son
 - `random-song-added` plays a song that someone adds to the playlist later, from the start.
 - `random-song-removed` never plays a song that someone removes from the playlist.
 - `random-song-reopen` shows the songs and the saved start times again.
+- `multi-action` plays the track at 1:15 on a press of a Multi Action.
 
 ## How to get to it (user POV)
 
@@ -52,6 +53,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- play-at
 - **Added song.** The fake adds `Offering Song 4` to the playlist, then press the key until it plays. Run `bun run verify -- play-at-timestamp/random-song-added`. The request of that song has `position_ms` 0.
 - **Removed song.** The fake removes `Offering Song 2`, then press the key twenty times. Run `bun run verify -- play-at-timestamp/random-song-removed`. No play request names that song.
 - **Random song reopen.** Close the panel, and open it again. Run `bun run verify -- play-at-timestamp/random-song-reopen`. The panel shows `Random song`, the 3 songs, and `0:45` for song 2.
+- **Multi Action.** Put the action in a Multi Action, type `1:15`, and press the Multi Action. Run `bun run verify -- play-at-timestamp/multi-action`. The fake gets one play request with `position_ms` 75000, and the host gets `showOk`.
 
 ## Gotchas
 
@@ -71,7 +73,6 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- play-at
 
 - The app shows the action `Play at Timestamp` in the list, with its icon.
 - The key shows the OK mark and the alert on the hardware.
-- A press inside a Multi Action plays the track.
 
 ### Unverified until a church-booth smoke test
 
