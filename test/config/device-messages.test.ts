@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { saveDevicesMessageSchema, saveDevicesReplySchema } from "../../src/config/device-messages";
+import {
+  connectionTestedMessageSchema,
+  saveDevicesMessageSchema,
+  saveDevicesReplySchema,
+  testConnectionRequestSchema,
+} from "../../src/config/device-messages";
 
 const mixer = { kind: "x32", name: "X32", host: "not checked here", port: 0 };
 
@@ -40,5 +45,20 @@ describe("saveDevicesReplySchema", () => {
     { event: "devicesRejected", message: "" },
   ])("rejects %j", (reply) => {
     expect(saveDevicesReplySchema.safeParse(reply).success).toBe(false);
+  });
+});
+
+describe("the messages of a connection test", () => {
+  const reply = { event: "connectionTested", device: "X32", ok: true, message: "Connected" };
+
+  it("accepts a request and a reply", () => {
+    const request = { event: "testConnection", device: "X32" };
+    expect<unknown>(testConnectionRequestSchema.parse(request)).toEqual(request);
+    expect<unknown>(connectionTestedMessageSchema.parse(reply)).toEqual(reply);
+  });
+
+  it("rejects a request with no device and a reply with no message", () => {
+    expect(testConnectionRequestSchema.safeParse({ event: "testConnection" }).success).toBe(false);
+    expect(connectionTestedMessageSchema.safeParse({ ...reply, message: "" }).success).toBe(false);
   });
 });

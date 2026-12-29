@@ -1,5 +1,12 @@
 import { connect } from "node:net";
-import { decodeReply, encodePresetRecall, encodePresetSave, splitFrames } from "./visca";
+import {
+  decodeReply,
+  encodePowerInquiry,
+  encodePresetRecall,
+  encodePresetSave,
+  isCameraReply,
+  splitFrames,
+} from "./visca";
 
 type PtzOpticsClientOptions = { host: string; port: number; timeoutMs?: number };
 
@@ -31,12 +38,21 @@ function resultOfReply(frame: Buffer): CommandResult {
   }
 }
 
+function resultOfAnyReply(frame: Buffer): CommandResult {
+  return isCameraReply(frame)
+    ? { ok: true }
+    : { ok: false, error: { kind: "unexpected-reply", hex: frame.toString("hex") } };
+}
+
 function connectionFailed(reason: string): CommandResult {
   return { ok: false, error: { kind: "connection-failed", reason } };
 }
 
 export function createPtzOpticsClient({ host, port, timeoutMs = 2000 }: PtzOpticsClientOptions) {
-  function sendCommand(command: Buffer): Promise<CommandResult> {
+  function sendCommand(
+    command: Buffer,
+    resultOf: (reply: Buffer) => CommandResult = resultOfReply,
+  ): Promise<CommandResult> {
     return new Promise((resolve) => {
       const socket = connect({ host, port });
       let result = connectionFailed("closed before a reply");
@@ -56,7 +72,7 @@ export function createPtzOpticsClient({ host, port, timeoutMs = 2000 }: PtzOptic
         received = Buffer.concat([received, chunk]);
         const [firstReply] = splitFrames(received).frames;
         if (firstReply !== undefined) {
-          finish(resultOfReply(firstReply));
+          finish(resultOf(firstReply));
         }
       });
       socket.on("error", (error: NodeJS.ErrnoException) =>
@@ -81,5 +97,6 @@ export function createPtzOpticsClient({ host, port, timeoutMs = 2000 }: PtzOptic
   return {
     recallPreset: (preset: number) => sendPreset(encodePresetRecall, preset),
     savePreset: (preset: number) => sendPreset(encodePresetSave, preset),
+    testConnection: () => sendCommand(encodePowerInquiry(), resultOfAnyReply),
   };
 }

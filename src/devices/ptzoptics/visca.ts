@@ -15,6 +15,14 @@ export function encodePresetSave(preset: number): Buffer {
   return Buffer.from([0x81, 0x01, 0x04, 0x3f, 0x01, preset, terminator]);
 }
 
+export function encodePowerInquiry(): Buffer {
+  return Buffer.from([0x81, 0x09, 0x04, 0x00, terminator]);
+}
+
+export function isCameraReply(frame: Buffer): boolean {
+  return frame[0] === 0x90;
+}
+
 export function decodeReply(frame: Buffer): ViscaReply {
   const hex = frame.toString("hex");
   if (/^904.ff$/.test(hex)) {

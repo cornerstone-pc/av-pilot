@@ -1,4 +1,10 @@
-import { saveDevicesReplySchema, type SaveDevicesMessage } from "../config/device-messages";
+import {
+  connectionTestedMessageSchema,
+  saveDevicesReplySchema,
+  type ConnectionTestedMessage,
+  type SaveDevicesMessage,
+  type TestConnectionRequest,
+} from "../config/device-messages";
 import {
   spotifyStatusMessageSchema,
   type SpotifyRequest,
@@ -32,6 +38,7 @@ const template = `
       min-width: 0; padding: 4px; border: 0; background: #3d3d3d; color: inherit; font: inherit;
     }
     #devices button { padding: 4px 8px; cursor: pointer; }
+    #devices button:disabled { opacity: 0.5; cursor: default; }
     #devices [role="alert"] { margin: 0 0 8px; color: #ff8a80; }
     #devices [data-problem] { color: #ff8a80; font-size: inherit; }
   </style>
@@ -58,6 +65,8 @@ const template = `
   </form>
 `;
 
+type StatusText = { text: string; problem: string | undefined };
+
 export function connectDevicesSection(
   socket: WebSocket,
   sender: { action: string; context: string },
@@ -82,6 +91,7 @@ export function connectDevicesSection(
 
   let devices: ListedDevice[] = [];
   let spotifyStatuses: SpotifyStatus[] = [];
+  const connectionTests = new Map<string, "running" | ConnectionTestedMessage>();
   let editedName: string | undefined;
   let finishSave = (): void => {};
 
@@ -114,7 +124,9 @@ export function connectDevicesSection(
     fillForm(device ? formOf(device) : emptyForm("x32"));
   }
 
-  function sendToPlugin(payload: SaveDevicesMessage | SpotifyRequest): void {
+  function sendToPlugin(
+    payload: SaveDevicesMessage | SpotifyRequest | TestConnectionRequest,
+  ): void {
     socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
   }
 
@@ -133,8 +145,7 @@ export function connectDevicesSection(
     return button;
   }
 
-  function createStatusLine(status: SpotifyStatus): HTMLElement {
-    const { text, problem } = describeSignIn(status, Date.now());
+  function createStatusLine({ text, problem }: StatusText): HTMLElement {
     const line = document.createElement("small");
     line.role = "status";
     line.append(text);
@@ -155,6 +166,25 @@ export function connectDevicesSection(
         );
   }
 
+  function createConnectionLine(test: "running" | ConnectionTestedMessage): HTMLElement {
+    if (test === "running") {
+      return createStatusLine({ text: "Testing…", problem: undefined });
+    }
+    return createStatusLine(
+      test.ok ? { text: test.message, problem: undefined } : { text: "", problem: test.message },
+    );
+  }
+
+  function createTestButton(name: string): HTMLButtonElement {
+    const button = createButton("Test connection", name, () => {
+      connectionTests.set(name, "running");
+      showItems();
+      sendToPlugin({ event: "testConnection", device: name });
+    });
+    button.disabled = connectionTests.get(name) === "running";
+    return button;
+  }
+
   function createItem(device: ListedDevice): HTMLLIElement {
     const { name } = device;
     const details = document.createElement("small");
@@ -166,8 +196,15 @@ export function connectDevicesSection(
     const status =
       device.kind === "spotify" ? spotifyStatuses.find((spotify) => spotify.name === name) : null;
     if (status) {
-      text.append(createStatusLine(status));
+      text.append(createStatusLine(describeSignIn(status, Date.now())));
       item.append(createSignInButton(status));
+    }
+    if (device.kind !== "spotify") {
+      const test = connectionTests.get(name);
+      if (test !== undefined) {
+        text.append(createConnectionLine(test));
+      }
+      item.append(createTestButton(name));
     }
     item.append(
       createButton("Edit", name, () => {
@@ -185,15 +222,19 @@ export function connectDevicesSection(
     return item;
   }
 
+  function showItems(): void {
+    list.replaceChildren(...devices.map(createItem));
+  }
+
   function showDevices(globalSettings: unknown): void {
     devices = listDevices(globalSettings);
-    list.replaceChildren(...devices.map(createItem));
+    showItems();
     emptyLine.hidden = devices.length > 0;
   }
 
   function showSpotifyStatuses(statuses: SpotifyStatus[]): void {
     spotifyStatuses = statuses;
-    list.replaceChildren(...devices.map(createItem));
+    showItems();
   }
 
   function showReply(payload: unknown): void {
@@ -202,12 +243,20 @@ export function connectDevicesSection(
       showSpotifyStatuses(status.data.devices);
       return;
     }
+    const tested = connectionTestedMessageSchema.safeParse(payload);
+    if (tested.success) {
+      connectionTests.set(tested.data.device, tested.data);
+      showItems();
+      return;
+    }
     const reply = saveDevicesReplySchema.safeParse(payload);
     if (!reply.success) {
       return;
     }
     switch (reply.data.event) {
       case "devicesSaved":
+        connectionTests.clear();
+        showItems();
         finishSave();
         return;
       case "devicesRejected":

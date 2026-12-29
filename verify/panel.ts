@@ -169,6 +169,17 @@ export async function openPanel({
     cancel: (): Promise<void> => button("Cancel").click(),
     edit: (name: string): Promise<void> => button(`Edit ${name}`).click(),
     remove: (name: string): Promise<void> => button(`Remove ${name}`).click(),
+    testConnection: (name: string): Promise<void> => button(`Test connection ${name}`).click(),
+    isTestDisabled: (name: string): Promise<boolean> =>
+      button(`Test connection ${name}`).isDisabled(),
+    connectionStatus: (name: string): Promise<string> =>
+      devices
+        .getByRole("listitem")
+        .filter({
+          has: page.getByRole("button", { name: `Test connection ${name}`, exact: true }),
+        })
+        .getByRole("status")
+        .innerText(),
     signIn: (name: string): Promise<void> => button(`Sign in ${name}`).click(),
     signOut: (name: string): Promise<void> => button(`Sign out ${name}`).click(),
     signInStatus: async (): Promise<string> =>

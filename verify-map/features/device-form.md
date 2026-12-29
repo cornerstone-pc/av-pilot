@@ -10,12 +10,14 @@ The Devices part of the settings panel adds, edits, and removes the X32 mixer, t
 - `duplicate-name` rejects a second device with the same name.
 - `edit` changes the name and the port of a device, and `Cancel` leaves the form.
 - `remove` removes a device, and its key shows an alert.
+- `test-connection` tests the saved address of a mixer and of a camera, and shows the result below the device.
 
 ## How to get to it (user POV)
 
 - Select a key with the action `Set Mute Group`. The Devices part is at the end of the panel.
 - Fill the form `Add a device` and choose `Save`.
 - Choose `Edit` or `Remove` next to a device in the list.
+- Choose `Test connection` next to a mixer or a camera in the list.
 
 ## Driving it with bun run verify
 
@@ -27,11 +29,12 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- device-
 - **Duplicate name.** Save a second X32 with the name of the first one. Run `bun run verify -- device-form/duplicate-name`. The form shows `Each device name must be unique`, and the list keeps one device.
 - **Edit.** Choose `Edit`, then `Cancel`. Choose `Edit` again, and change the name and the port. Run `bun run verify -- device-form/edit`. A key press then sends its packet to the second fake, and none to the first one.
 - **Remove.** Choose `Remove`, then press the key of that device. Run `bun run verify -- device-form/remove`. The list and the global settings are empty. The host gets `showAlert`, and the fake gets no packet.
+- **Test connection.** Choose `Test connection` for an X32, a camera, and an X32 at a dead port. Run `bun run verify -- device-form/test-connection`. The first two lines show `Connected to ...`, and the third shows `Testing…`, then `No answer from ...`. The X32 gets no write, and the camera gets only a power inquiry.
 
 ## Gotchas
 
 - After a change of the name, a key keeps the old name. The volunteer must pick the device again.
-- The plugin connects to a camera only on a press, so `add-camera` proves the save only. The feature `camera-presets` proves the connection.
+- The plugin connects to a camera only on a press of a key or of `Test connection`, so `add-camera` proves the save only. The feature `camera-presets` proves the connection.
 
 ### Unverified until a test in the real Stream Deck app
 
@@ -43,3 +46,4 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- device-
 
 - The address and the port of the real X32 and of each real camera work in the form.
 - The plugin connects to the real X32 after the save, with no restart.
+- `Test connection` shows `Connected to ...` for the real X32 and for each real camera, and the camera does not move.
