@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { openUdpClient } from "./clients";
 import { startX32Server } from "./x32-server";
 
@@ -14,7 +15,11 @@ const faderQuery = osc("/ch/01/mix/fader~~~~");
 const tapeStateQuery = osc("/-stat/tape/state~~~");
 const tapeStop = osc("/-stat/tape/state~~~,i~~", "00000000");
 const tapeRecord = osc("/-stat/tape/state~~~,i~~", "00000004");
+const elapsedQuery = osc("/-stat/tape/etime~~~");
+const elapsedOne = osc("/-stat/tape/etime~~~,i~~", "00000001");
+const elapsedTwo = osc("/-stat/tape/etime~~~,i~~", "00000002");
 const usbMountedQuery = osc("/-stat/usbmounted~~~");
+const recorderTickMs = 50;
 
 function osc(text: string, argumentHex = ""): Buffer {
   return Buffer.concat([Buffer.from(text.replaceAll("~", "\0")), Buffer.from(argumentHex, "hex")]);
@@ -259,6 +264,54 @@ describe("startX32Server", () => {
     server.setRecorderConditions({ isUsbMounted: false });
 
     expect(await ask(client, usbMountedQuery)).toEqual(osc("/-stat/usbmounted~~~,i~~", "00000000"));
+  });
+
+  describe("the recorder clock", () => {
+    let recorder: Server;
+    let starter: Client;
+    let subscriber: Client;
+
+    beforeEach(async () => {
+      recorder = await startX32Server({ now: () => clockMs, recorderTickMs });
+      starter = await openClient(recorder.port);
+      subscriber = await openClient(recorder.port);
+      await subscribe(subscriber);
+    });
+
+    afterEach(async () => {
+      await recorder.stop();
+    });
+
+    it("sends the elapsed time to a subscriber on each tick", async () => {
+      starter.send(tapeRecord);
+
+      expect(await subscriber.receive()).toEqual(tapeRecord);
+      expect(await subscriber.receive()).toEqual(elapsedOne);
+      expect(await subscriber.receive()).toEqual(elapsedTwo);
+    });
+
+    it("stops with the recorder and starts again at 1", async () => {
+      starter.send(tapeRecord);
+      expect(await subscriber.receive()).toEqual(tapeRecord);
+      expect(await subscriber.receive()).toEqual(elapsedOne);
+
+      starter.send(tapeStop);
+      expect(await subscriber.receive()).toEqual(tapeStop);
+      await delay(recorderTickMs * 3);
+      expect(await ask(subscriber, elapsedQuery)).toEqual(elapsedOne);
+
+      starter.send(tapeRecord);
+      expect(await subscriber.receive()).toEqual(tapeRecord);
+      expect(await subscriber.receive()).toEqual(elapsedOne);
+    });
+
+    it("sends the elapsed time to the subscriber that starts the recorder", async () => {
+      await subscribe(starter);
+
+      starter.send(tapeRecord);
+
+      expect(await starter.receive()).toEqual(elapsedOne);
+    });
   });
 
   it("clears the state and the records on reset", async () => {

@@ -18,6 +18,7 @@ type RecorderConditions = { isUsbMounted?: boolean; isRecorderStuck?: boolean };
 type X32ServerOptions = {
   port?: number;
   now?: () => number;
+  recorderTickMs?: number;
   onPacket?: (packet: ReceivedPacket) => void;
 };
 
@@ -42,7 +43,9 @@ const onAddresses = new Set(levelParents.map((parent) => `${parent}/on`));
 const faderAddresses = new Set(levelParents.map((parent) => `${parent}/fader`));
 const muteGroupAddresses = new Set(numbered("/config/mute", 6, 1));
 const tapeStateAddress = "/-stat/tape/state";
+const elapsedAddress = "/-stat/tape/etime";
 const usbMountedAddress = "/-stat/usbmounted";
+const tapeStates = { stop: 0, record: 4 } as const;
 const lastTapeState = 6;
 
 function numbered(prefix: string, count: number, digits: number): string[] {
@@ -151,7 +154,7 @@ function createParameters(): Map<string, OscArgument[]> {
     parameters.set(address, [{ type: "i", value: 0 }]);
   }
   parameters.set(tapeStateAddress, [{ type: "i", value: 0 }]);
-  parameters.set("/-stat/tape/etime", [{ type: "i", value: 0 }]);
+  parameters.set(elapsedAddress, [{ type: "i", value: 0 }]);
   parameters.set(usbMountedAddress, [{ type: "i", value: 1 }]);
   return parameters;
 }
@@ -197,6 +200,7 @@ function isSameClient(left: RemoteInfo, right: RemoteInfo): boolean {
 export async function startX32Server({
   port = 0,
   now = () => performance.now(),
+  recorderTickMs = 1000,
   onPacket,
 }: X32ServerOptions = {}) {
   const socket = createSocket("udp4");
@@ -205,6 +209,7 @@ export async function startX32Server({
   let faderWrites: FaderWrite[] = [];
   let subscribers: Subscriber[] = [];
   let isRecorderStuck = false;
+  let recorderClock: ReturnType<typeof setInterval> | undefined;
 
   function send(client: RemoteInfo, address: string, args: OscArgument[]): void {
     socket.send(encodeMessage(address, args), client.port, client.address);
@@ -229,6 +234,36 @@ export async function startX32Server({
         : others;
   }
 
+  function sendToSubscribers(
+    address: string,
+    args: OscArgument[],
+    { atMs, except }: { atMs: number; except?: RemoteInfo },
+  ): void {
+    for (const { client, expiresAtMs } of subscribers) {
+      if (expiresAtMs > atMs && !(except && isSameClient(client, except))) {
+        send(client, address, args);
+      }
+    }
+  }
+
+  function tickRecorderClock(): void {
+    const seconds = readNumber(parameters.get(elapsedAddress), elapsedAddress) + 1;
+    const elapsed: OscArgument[] = [{ type: "i", value: seconds }];
+    parameters.set(elapsedAddress, elapsed);
+    sendToSubscribers(elapsedAddress, elapsed, { atMs: now() });
+  }
+
+  function changeRecorderClock(previousState: number, state: number): void {
+    clearInterval(recorderClock);
+    if (state !== tapeStates.record) {
+      return;
+    }
+    if (previousState === tapeStates.stop) {
+      parameters.set(elapsedAddress, [{ type: "i", value: 0 }]);
+    }
+    recorderClock = setInterval(tickRecorderClock, recorderTickMs);
+  }
+
   function setParameter(
     address: string,
     args: OscArgument[],
@@ -251,11 +286,10 @@ export async function startX32Server({
     ) {
       return;
     }
-    for (const { client, expiresAtMs } of subscribers) {
-      if (expiresAtMs > receivedAtMs && !isSameClient(client, sender)) {
-        send(client, address, stored);
-      }
+    if (address === tapeStateAddress) {
+      changeRecorderClock(readNumber(current, address), readNumber(stored, address));
     }
+    sendToSubscribers(address, stored, { atMs: receivedAtMs, except: sender });
   }
 
   function answerQuery(address: string, client: RemoteInfo, receivedAtMs: number): void {
@@ -346,6 +380,7 @@ export async function startX32Server({
       isRecorderStuck = changes.isRecorderStuck ?? isRecorderStuck;
     },
     reset(): void {
+      clearInterval(recorderClock);
       parameters = createParameters();
       packets = [];
       faderWrites = [];
@@ -353,6 +388,7 @@ export async function startX32Server({
       isRecorderStuck = false;
     },
     async stop(): Promise<void> {
+      clearInterval(recorderClock);
       const closed = once(socket, "close");
       socket.close();
       await closed;

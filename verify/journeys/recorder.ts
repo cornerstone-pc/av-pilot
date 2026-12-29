@@ -207,8 +207,10 @@ export const recorderJourneys: Journey[] = [
       const mark = deck.mark();
       await changeRecorder(stage, x32, ["Stop the recording at the console", stopped]);
       await step("Look at the title", async () => {
-        await waitUntil("the host gets setTitle", () => titlesSince(deck, mark).length > 0);
-        assert.equal(titlesSince(deck, mark).at(-1), undefined, "The key keeps the title");
+        await waitUntil("the host gets setTitle with no title", () => {
+          const titles = titlesSince(deck, mark);
+          return titles.length > 0 && titles.at(-1) === undefined;
+        });
         return "the host got setTitle with no title";
       });
     },
