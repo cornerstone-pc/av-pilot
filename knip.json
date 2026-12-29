@@ -12,5 +12,11 @@
     "src/panel/camera-preset.ts",
     "test/**/*.test.ts"
   ],
-  "project": ["src/**/*.ts", "test/**/*.ts", "verify/**/*.ts", "!test/checks/fixtures/**"]
+  "project": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "verify/**/*.ts",
+    "release/**/*.ts",
+    "!test/checks/fixtures/**"
+  ]
 }

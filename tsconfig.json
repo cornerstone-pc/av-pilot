@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "verify"],
+  "include": ["src", "test", "verify", "release"],
   "exclude": ["test/checks/fixtures", "src/panel"]
 }
