@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { z } from "zod";
 import type { Panel } from "../panel";
 import { playlists } from "../fakes";
 import type { Journey, Stage } from "../stage";
@@ -20,6 +21,13 @@ const addedSong = {
   name: "Offering Song 4",
   durationMs: 210_000,
 };
+const longPlaylist = Array.from({ length: 25 }, (_, index) => ({
+  uri: `spotify:track:OfferingSong${String(index + 1).padStart(10, "0")}`,
+  name: `Offering Song ${index + 1}`,
+  durationMs: 180_000,
+}));
+const longPlaylistNames = longPlaylist.map(({ name }) => name);
+const savedStartTimesSchema = z.object({ startTimesMs: z.record(z.string(), z.number()) });
 const randomPressCount = 20;
 const maxPressesToAddedSong = 100;
 const fakeTokenPattern = /[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/;
@@ -148,7 +156,22 @@ async function waitForSongs(panel: Panel, names: string[]): Promise<void> {
   );
 }
 
-async function configureRandomKey({ deck, step }: Stage, panel: Panel): Promise<void> {
+function readSavedStartTimes({ deck }: Stage, mark: number): Record<string, number> {
+  const saved = deck.receivedSince(mark).findLast((message) => message.event === "setSettings");
+  return savedStartTimesSchema.parse(saved?.payload).startTimesMs;
+}
+
+async function assertSongPage(panel: Panel, names: string[], numbers: string): Promise<string> {
+  await waitForSongs(panel, names);
+  assert.equal(await panel.songNumbers(), numbers, "The line of the page differs");
+  return `the panel lists ${names.join(", ")}, and shows "${numbers}"`;
+}
+
+async function configureRandomKey(
+  { deck, step }: Stage,
+  panel: Panel,
+  songNames = offeringSongNames,
+): Promise<void> {
   await step("Pick the device, paste the playlist link, and pick Random song", async () => {
     await panel.pick("Device", spotifyName);
     await panel.typeSongText("Playlist link", playlistLink);
@@ -159,8 +182,8 @@ async function configureRandomKey({ deck, step }: Stage, panel: Panel): Promise<
   });
   await step("Choose Load songs", async () => {
     await panel.loadSongs();
-    await waitForSongs(panel, offeringSongNames);
-    return `the panel lists ${offeringSongNames.join(", ")}`;
+    await waitForSongs(panel, songNames);
+    return `the panel lists ${songNames.join(", ")}`;
   });
   await step("Type the start time 0:45 for Offering Song 2", async () => {
     const mark = deck.mark();
@@ -406,7 +429,67 @@ export const playAtTimestampJourneys: Journey[] = [
           ["Random song", playlistLink, "", "0:45", ""],
           "The panel lost a choice",
         );
-        return `the panel shows ${JSON.stringify(shown)}`;
+        assert.equal(await panel.showsSongPages(), false, "The panel shows pages for 3 songs");
+        return `the panel shows ${JSON.stringify(shown)} and no page buttons`;
+      });
+    },
+  },
+  {
+    id: "random-song-pages",
+    action: "play-at-timestamp",
+    async run(stage) {
+      const { deck, spotify, step } = stage;
+      const firstPage = longPlaylistNames.slice(0, 10);
+      const lastPage = longPlaylistNames.slice(20);
+      const savedStartTimes = { [trackUri]: 45_000, [longPlaylist[22]?.uri ?? ""]: 75_000 };
+      spotify.setPlaylistTracks("OfferingPlaylist000001", longPlaylist);
+      const panel = await openSignedInPanel(stage);
+      await configureRandomKey(stage, panel, firstPage);
+      await step("Look at the first page", async () => {
+        const proof = await assertSongPage(panel, firstPage, "Songs 1 to 10 of 25");
+        assert.equal(await panel.isSongPageDisabled("Previous"), true, "Previous is not disabled");
+        assert.equal(await panel.isSongPageDisabled("Next"), false, "Next is disabled");
+        return `${proof}, with Previous disabled`;
+      });
+      await step("Choose Next", async () => {
+        await panel.chooseSongPage("Next");
+        const names = longPlaylistNames.slice(10, 20);
+        const proof = await assertSongPage(panel, names, "Songs 11 to 20 of 25");
+        await panel.screenshot("page-2");
+        return proof;
+      });
+      await step("Choose Next again", async () => {
+        await panel.chooseSongPage("Next");
+        const proof = await assertSongPage(panel, lastPage, "Songs 21 to 25 of 25");
+        assert.equal(await panel.isSongPageDisabled("Previous"), false, "Previous is disabled");
+        assert.equal(await panel.isSongPageDisabled("Next"), true, "Next is not disabled");
+        return `${proof}, with Next disabled`;
+      });
+      await step("Type the start time 1:15 for Offering Song 23", async () => {
+        const mark = deck.mark();
+        await panel.typeSongStartTime("Offering Song 23", "1:15");
+        await waitUntil(
+          "the host gets setSettings",
+          () => countSince(deck, mark, "setSettings") > 0,
+        );
+        const saved = readSavedStartTimes(stage, mark);
+        assert.deepEqual(saved, savedStartTimes, "The saved start times differ");
+        return `the host got setSettings with ${JSON.stringify(saved)}`;
+      });
+      await step("Type 1:75 for Offering Song 23, and save from the page before", async () => {
+        const mark = deck.mark();
+        await panel.typeSongStartTime("Offering Song 23", "1:75");
+        await panel.chooseSongPage("Previous");
+        await panel.typeSongStartTime("Offering Song 12", "0:30");
+        const proof = await assertSongPage(panel, lastPage, "Songs 21 to 25 of 25");
+        const errors = await panel.songStartTimeErrors();
+        assert.deepEqual(errors, [linkErrors["Start time"]], "The error line differs");
+        assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved the start time");
+        return `${proof} and "${errors.join()}", and the host got no setSettings`;
+      });
+      await step("Choose Load songs again", async () => {
+        await panel.loadSongs();
+        return await assertSongPage(panel, firstPage, "Songs 1 to 10 of 25");
       });
     },
   },

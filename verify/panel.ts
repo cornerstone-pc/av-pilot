@@ -26,6 +26,8 @@ type FadeField = "Level (dB)" | "Duration (s)";
 
 type SongField = "Playlist link" | "Track link" | "Start time";
 
+type SongPageButton = "Previous" | "Next";
+
 type ArgumentType = "None" | "Int" | "Float" | "Text";
 
 const actionLimitMs = 5000;
@@ -71,6 +73,9 @@ export async function openPanel({
   const songField = (field: SongField) => page.getByRole("textbox", { name: field, exact: true });
   const songStartTime = (song: string) =>
     page.locator("#songs").getByRole("textbox", { name: song, exact: true });
+  const songPages = page.locator("#song-pages");
+  const songPageButton = (name: SongPageButton) =>
+    songPages.getByRole("button", { name, exact: true });
   const button = (name: string) => devices.getByRole("button", { name, exact: true });
 
   return {
@@ -120,7 +125,13 @@ export async function openPanel({
       page.locator(songErrorLines[field]).innerText(),
     loadSongs: (): Promise<void> =>
       page.getByRole("button", { name: "Load songs", exact: true }).click(),
-    listedSongs: (): Promise<string[]> => page.locator("#songs [data-name]").allInnerTexts(),
+    listedSongs: (): Promise<string[]> =>
+      page.locator("#songs [data-name]").filter({ visible: true }).allInnerTexts(),
+    showsSongPages: (): Promise<boolean> => songPages.isVisible(),
+    songNumbers: (): Promise<string> => songPages.locator("#song-numbers").innerText(),
+    chooseSongPage: (name: SongPageButton): Promise<void> => songPageButton(name).click(),
+    isSongPageDisabled: (name: SongPageButton): Promise<boolean> =>
+      songPageButton(name).isDisabled(),
     songStartTime: (song: string): Promise<string> => songStartTime(song).inputValue(),
     async typeSongStartTime(song: string, text: string): Promise<void> {
       await songStartTime(song).fill(text);

@@ -36,6 +36,20 @@
         padding: 4px 8px;
         cursor: pointer;
       }
+      #song-pages:not([hidden]) {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      #song-pages button {
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      #song-pages button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
       #load-songs + [role="alert"],
       label + [role="alert"] {
         margin: 0 0 8px;
@@ -95,6 +109,11 @@
         </div>
       </template>
       <div id="songs"></div>
+      <div id="song-pages" hidden>
+        <button type="button" id="previous-songs">Previous</button>
+        <span id="song-numbers"></span>
+        <button type="button" id="next-songs">Next</button>
+      </div>
     </div>
     <label>
       Playback device
