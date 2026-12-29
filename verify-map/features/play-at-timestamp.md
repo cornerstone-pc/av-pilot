@@ -20,6 +20,7 @@ A key starts one track of one Spotify playlist at a start time. With `Random son
 - `random-song-added` plays a song that someone adds to the playlist later, from the start.
 - `random-song-removed` never plays a song that someone removes from the playlist.
 - `random-song-reopen` shows the songs and the saved start times again.
+- `random-song-pages` lists a playlist of 25 songs in pages of 10, and saves the start times of every page.
 - `multi-action` plays the track at 1:15 on a press of a Multi Action.
 
 ## How to get to it (user POV)
@@ -28,7 +29,7 @@ A key starts one track of one Spotify playlist at a start time. With `Random son
 - Add a Spotify device in the Devices part, and choose `Sign in`. Then pick it in `Device`.
 - In Spotify, copy the link of the playlist. Paste it in `Playlist link`.
 - For one song, leave `Song` on `One song`. Copy the link of the track, and paste it in `Track link`.
-- For a random song, pick `Random song` in `Song`, and choose `Load songs`. Type a start time next to each song that needs one.
+- For a random song, pick `Random song` in `Song`, and choose `Load songs`. Type a start time next to each song that needs one. The list shows 10 songs per page. Choose `Next` or `Previous` for the other songs.
 - For one song, type `Start time` as `m:ss`, or leave it empty for the start of the song.
 - Leave `Playback device` on `Active device`, or pick a device from the list.
 - Press the key on the Stream Deck.
@@ -52,7 +53,8 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- play-at
 - **Late start.** Type `3:30` for a song of 3:00. Run `bun run verify -- play-at-timestamp/random-song-late-start`. The panel shows the error line, and the host gets no `setSettings`.
 - **Added song.** The fake adds `Offering Song 4` to the playlist, then press the key until it plays. Run `bun run verify -- play-at-timestamp/random-song-added`. The request of that song has `position_ms` 0.
 - **Removed song.** The fake removes `Offering Song 2`, then press the key twenty times. Run `bun run verify -- play-at-timestamp/random-song-removed`. No play request names that song.
-- **Random song reopen.** Close the panel, and open it again. Run `bun run verify -- play-at-timestamp/random-song-reopen`. The panel shows `Random song`, the 3 songs, and `0:45` for song 2.
+- **Random song reopen.** Close the panel, and open it again. Run `bun run verify -- play-at-timestamp/random-song-reopen`. The panel shows `Random song`, the 3 songs, `0:45` for song 2, and no page buttons.
+- **Song pages.** The fake playlist gets 25 songs. Type a start time on page 1, choose `Next` two times, and type a start time on page 3. Run `bun run verify -- play-at-timestamp/random-song-pages`. The panel shows `Songs 21 to 25 of 25`, `Next` is disabled, and the `setSettings` message has both start times. An invalid start time on page 3 brings the panel back to that page.
 - **Multi Action.** Put the action in a Multi Action, type `1:15`, and press the Multi Action. Run `bun run verify -- play-at-timestamp/multi-action`. The fake gets one play request with `position_ms` 75000, and the host gets `showOk`.
 
 ## Gotchas
