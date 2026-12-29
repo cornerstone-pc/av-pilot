@@ -9,7 +9,7 @@ describe("releaseVersion", () => {
     ["v10.20.30", { version: "10.20.30.0", prerelease: false }],
     ["v0.1.0-alpha.7", { version: "0.1.0.7", prerelease: true }],
     ["v0.1.0-beta.7", { version: "0.1.0.7", prerelease: true }],
-    ["main", { version: "0.1.0.57", prerelease: true }],
+    ["main", { version: "0.1.0.1057", prerelease: true }],
   ])("maps %s to %j", (refName, release) => {
     expect(releaseVersion({ refName, ...build })).toEqual(release);
   });

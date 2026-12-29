@@ -1,5 +1,7 @@
 import { version as baseVersion } from "../package.json";
 
+const canaryNumberBase = 1000;
+
 type Build = { refName: string; runNumber: string; baseVersion: string };
 type Release = { version: string; prerelease: boolean };
 type ReleaseChoice = { kind: string; baseVersion: string; tags: string[] };
@@ -27,7 +29,7 @@ export function nextTag({ kind, baseVersion, tags }: ReleaseChoice): string {
 
 export function releaseVersion({ refName, runNumber, baseVersion }: Build): Release {
   if (refName === "main") {
-    return { version: `${baseVersion}.${runNumber}`, prerelease: true };
+    return { version: `${baseVersion}.${canaryNumberBase + Number(runNumber)}`, prerelease: true };
   }
   const [, numbers, prereleaseNumber] = releaseTag.exec(refName) ?? [];
   if (numbers === undefined) {
