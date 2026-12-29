@@ -41,7 +41,8 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- raw-osc
 - The type matters to the console. A fader needs a Float, also for 0 and 1.
 - A message with no arguments is a query. The key does not show the answer.
 - The panel closes the gap of a `None` row between two arguments when it opens again.
-- The two mute actions of the plugin send `/xremote` to each X32, so a journey counts only the writes. The tests of `createRawOscKeys` count each packet of this action alone.
+- The console sends no change back to its sender. After a write, the plugin reads the address of each visible mute key and Recorder key of that console.
+- The plugin holds one shared `/xremote` subscription on each X32, so a journey counts only the writes. The tests of `createRawOscKeys` count each packet of this action alone.
 - The silent console keeps no packet log, so `silent-console-packets.jsonl` is empty.
 
 ### Unverified until a test in the real Stream Deck app

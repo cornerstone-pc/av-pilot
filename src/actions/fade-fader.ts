@@ -1,7 +1,6 @@
 import streamDeck, { action, SingletonAction, type KeyDownEvent } from "@elgato/streamdeck";
-import { createX32Client } from "../devices/x32";
-import { createFadeFaderKeys, type KeyPort } from "./fade-fader-keys";
-import type { X32Profile } from "./x32-clients";
+import { createFadeFaderKeys, type FadeFaderKeys, type KeyPort } from "./fade-fader-keys";
+import type { X32Clients } from "./x32-clients";
 
 const logger = streamDeck.logger.createScope("Fade fader");
 
@@ -18,12 +17,13 @@ function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
 
 @action({ UUID: "com.cornerstone-pc.av-pilot.fade-fader" })
 export class FadeFaderAction extends SingletonAction {
-  readonly #keys = createFadeFaderKeys(createX32Client, (failure) =>
-    logger.error("Fade fader failed", failure),
-  );
+  readonly #keys: FadeFaderKeys;
 
-  setProfiles(profiles: X32Profile[]): void {
-    this.#keys.setProfiles(profiles);
+  constructor(clients: X32Clients) {
+    super();
+    this.#keys = createFadeFaderKeys(clients, (failure) =>
+      logger.error("Fade fader failed", failure),
+    );
   }
 
   override onKeyDown(ev: KeyDownEvent): void {

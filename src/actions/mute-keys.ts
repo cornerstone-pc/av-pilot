@@ -1,12 +1,7 @@
 import type { OscMessage } from "../devices/x32";
 import type { MuteMode } from "./mute-mode";
 import type { InvalidSettings, SettingsResult } from "./parse-settings";
-import {
-  createX32Clients,
-  type OpenX32Client,
-  type X32Client,
-  type X32Profile,
-} from "./x32-clients";
+import type { X32Client, X32Clients } from "./x32-clients";
 
 export type MuteState = 0 | 1;
 
@@ -57,12 +52,18 @@ export function oppositeState(state: MuteState): MuteState {
 
 export function createMuteKeys<Settings extends MuteSettings>(
   { parseSettings, addressOf, mutedValue }: MuteSwitch<Settings>,
-  openClient: OpenX32Client,
+  clients: X32Clients,
   reportFailure: (failure: MuteFailure<Settings>) => void,
 ) {
   const keys = new Map<string, MuteKey<Settings>>();
-  const clients = createX32Clients(openClient, showChange);
   let areProfilesLoaded = false;
+  clients.addListener({ showChange, shownAddresses });
+
+  function shownAddresses(device: string): string[] {
+    return Array.from(keys.values()).flatMap(({ parsed }) =>
+      parsed.ok && parsed.settings.device === device ? [addressOf(parsed.settings)] : [],
+    );
+  }
 
   async function readState(client: X32Client, settings: Settings): Promise<StateResult> {
     const reply = await client.query(addressOf(settings));
@@ -151,9 +152,8 @@ export function createMuteKeys<Settings extends MuteSettings>(
     async press(port: KeyPort, settings: unknown): Promise<void> {
       await run({ port, parsed: parseSettings(settings) }, sendState);
     },
-    async setProfiles(profiles: X32Profile[]): Promise<void> {
+    async readConsoles(): Promise<void> {
       areProfilesLoaded = true;
-      clients.setProfiles(profiles);
       await Promise.all(Array.from(keys.values(), (key) => run(key, readState)));
     },
   };

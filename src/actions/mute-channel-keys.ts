@@ -1,11 +1,11 @@
 import { createMuteKeys, type MuteFailure, type MuteKeys } from "./mute-keys";
 import { parseMuteChannelSettings, type MuteChannelSettings } from "./mute-channel-settings";
-import type { OpenX32Client } from "./x32-clients";
+import type { X32Clients } from "./x32-clients";
 
 export type MuteChannelFailure = MuteFailure<MuteChannelSettings>;
 
 export function createMuteChannelKeys(
-  openClient: OpenX32Client,
+  clients: X32Clients,
   reportFailure: (failure: MuteChannelFailure) => void,
 ): MuteKeys {
   return createMuteKeys(
@@ -14,7 +14,7 @@ export function createMuteChannelKeys(
       addressOf: ({ strip }) => `${strip}/mix/on`,
       mutedValue: 0,
     },
-    openClient,
+    clients,
     reportFailure,
   );
 }

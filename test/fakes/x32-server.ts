@@ -366,6 +366,8 @@ export async function startX32Server({
       }
       return matches;
     },
+    subscriberCount: (): number =>
+      subscribers.filter(({ expiresAtMs }) => expiresAtMs > now()).length,
     faderWrites: (): readonly FaderWrite[] => [...faderWrites],
     storedArguments: (address: string): readonly OscArgument[] | undefined =>
       parameters.get(address),

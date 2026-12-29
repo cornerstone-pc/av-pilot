@@ -3,12 +3,7 @@ import { createQueue } from "../config/queue";
 import type { OscMessage } from "../devices/x32";
 import type { InvalidSettings, SettingsResult } from "./parse-settings";
 import { parseRecorderSettings, type RecorderSettings } from "./recorder-settings";
-import {
-  createX32Clients,
-  type OpenX32Client,
-  type X32Client,
-  type X32Profile,
-} from "./x32-clients";
+import type { X32Client, X32Clients } from "./x32-clients";
 
 export type RecorderImage = 0 | 1;
 
@@ -39,10 +34,12 @@ type RecorderResult = { ok: true } | Failure;
 
 type RecorderOperation = (client: X32Client, settings: RecorderSettings) => Promise<RecorderResult>;
 
+export type RecorderKeys = ReturnType<typeof createRecorderKeys>;
+
 export type RecorderFailure = { error: RecorderError; settings?: RecorderSettings };
 
 type RecorderKeysOptions = {
-  openClient: OpenX32Client;
+  clients: X32Clients;
   reportFailure: (failure: RecorderFailure) => void;
   wait?: (ms: number) => Promise<void>;
 };
@@ -89,15 +86,18 @@ async function queryInt(client: X32Client, address: string): Promise<NumberResul
 }
 
 export function createRecorderKeys({
-  openClient,
+  clients,
   reportFailure,
   wait = (ms) => delay(ms),
 }: RecorderKeysOptions) {
   const keys = new Map<string, RecorderKey>();
   const recordingDevices = new Set<string>();
-  const clients = createX32Clients(openClient, showChange);
   const enqueuePress = createQueue();
   let areProfilesLoaded = false;
+  clients.addListener({
+    showChange,
+    shownAddresses: (device) => (portsOf(device).length > 0 ? [tapeStateAddress] : []),
+  });
 
   function portsOf(device: string): KeyPort[] {
     return Array.from(keys.values()).flatMap(({ port, parsed }) =>
@@ -216,9 +216,8 @@ export function createRecorderKeys({
     async press(port: KeyPort, settings: unknown): Promise<void> {
       await enqueuePress(() => run({ port, parsed: parseRecorderSettings(settings) }, sendMode));
     },
-    async setProfiles(profiles: X32Profile[]): Promise<void> {
+    async readConsoles(): Promise<void> {
       areProfilesLoaded = true;
-      clients.setProfiles(profiles);
       await Promise.all(Array.from(keys.values(), (key) => run(key, readState)));
     },
   };

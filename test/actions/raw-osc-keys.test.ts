@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createRawOscKeys, type RawOscFailure } from "../../src/actions/raw-osc-keys";
+import { createX32Clients } from "../../src/actions/x32-clients";
 import { createX32Client, type OscMessage } from "../../src/devices/x32";
 import { recordCameraKey } from "../fakes/camera-key";
 import { startX32Server } from "../fakes/x32-server";
@@ -10,6 +11,7 @@ const nearestStepToHalf = Math.fround(512 / 1023);
 
 describe("createRawOscKeys", () => {
   let server: Awaited<ReturnType<typeof startX32Server>>;
+  let x32Clients: ReturnType<typeof createX32Clients>;
   let keys: ReturnType<typeof createRawOscKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: RawOscFailure[];
@@ -22,15 +24,13 @@ describe("createRawOscKeys", () => {
     clients = [];
     failures = [];
     server = await startX32Server();
-    keys = createRawOscKeys(
-      (options) => {
-        const client = createX32Client(options);
-        clients.push(client);
-        return client;
-      },
-      (failure) => failures.push(failure),
-    );
-    keys.setProfiles([{ kind: "x32", name: "X32", host: "127.0.0.1", port: server.port }]);
+    x32Clients = createX32Clients((options) => {
+      const client = createX32Client(options);
+      clients.push(client);
+      return client;
+    });
+    keys = createRawOscKeys(x32Clients, (failure) => failures.push(failure));
+    x32Clients.setProfiles([{ kind: "x32", name: "X32", host: "127.0.0.1", port: server.port }]);
   });
 
   afterEach(async () => {
