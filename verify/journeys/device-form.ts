@@ -10,9 +10,37 @@ const renamedX32 = "Booth X32";
 const cameraName = "Camera 1";
 const powerInquiry = "81090400ff";
 const deadPort = 1;
+const obsName = "Booth OBS";
+const obsPassword = "booth-password";
+const wrongPassword = "wrong-password";
 
 function x32Profile(name: string, port: number) {
   return { kind: "x32", name, host: loopbackHost, port };
+}
+
+function obsProfile(name: string, port: number, password = obsPassword) {
+  return { kind: "obs", name, host: loopbackHost, port, password };
+}
+
+async function saveObs(panel: Panel, name: string, port: number): Promise<string> {
+  await panel.save();
+  const line = `${name}\nOBS, ${loopbackHost}, port ${port}`;
+  await waitUntil(`the list shows ${name} with no password`, async () =>
+    (await panel.listedDevices()).includes(line),
+  );
+  await waitUntil("the form is empty again", async () => (await panel.formName()) === "");
+  return `the list shows ${line.replace("\n", ": ")}`;
+}
+
+async function addObs(panel: Panel, port: number): Promise<string> {
+  await panel.fillDevice({
+    type: "OBS",
+    name: obsName,
+    host: loopbackHost,
+    port,
+    password: obsPassword,
+  });
+  return await saveObs(panel, obsName, port);
 }
 
 async function saveRejected(deck: StreamDeckHost, panel: Panel, error: RegExp): Promise<string> {
@@ -226,6 +254,105 @@ export const deviceFormJourneys: Journey[] = [
         assert.match(await panel.connectionStatus(x32Name), /^Connected to /);
         await panel.screenshot("test-connection");
         return `the line shows "Testing…" with the button disabled, then ${proof}`;
+      });
+    },
+  },
+  {
+    id: "add-obs",
+    action: "mute-group",
+    async run({ deck, step, openPanel }) {
+      const panel = await openPanel();
+      await step("Add an OBS device with the default port and a password", async () => {
+        await panel.fillDevice({
+          type: "OBS",
+          name: obsName,
+          host: loopbackHost,
+          password: obsPassword,
+        });
+        assert.equal(await panel.passwordFieldType(), "password");
+        await panel.screenshot("obs-form");
+        const proof = await saveObs(panel, obsName, 4455);
+        assert.deepEqual(deck.globalSettings(), { devices: [obsProfile(obsName, 4455)] });
+        assert.deepEqual(await panel.deviceOptions(), ["No X32 device profile"]);
+        return `${proof}, the field has the type password, and the host holds the password`;
+      });
+      await step("Change the name of the OBS device", async () => {
+        const renamedObs = "Main OBS";
+        await panel.edit(obsName);
+        assert.equal(await panel.formPassword(), obsPassword, "The form lost the password");
+        assert.equal(await panel.passwordFieldType(), "password");
+        await panel.fillDevice({ name: renamedObs });
+        const proof = await saveObs(panel, renamedObs, 4455);
+        assert.deepEqual(deck.globalSettings(), { devices: [obsProfile(renamedObs, 4455)] });
+        return `${proof}, and the host still holds the password`;
+      });
+    },
+  },
+  {
+    id: "edit-keeps-obs",
+    action: "mute-group",
+    async run({ deck, step, startX32, openPanel }) {
+      const firstX32 = await startX32("x32-first");
+      const secondX32 = await startX32("x32-second");
+      const panel = await openPanel();
+      await step("Add an X32 and an OBS device", async () => {
+        const mixerProof = await addX32(panel, x32Name, firstX32.port);
+        return `${mixerProof}, and ${await addObs(panel, 4455)}`;
+      });
+      await step("Change the name and the port of the X32", async () => {
+        await panel.edit(x32Name);
+        const proof = await addX32(panel, renamedX32, secondX32.port);
+        assert.deepEqual(deck.globalSettings(), {
+          devices: [x32Profile(renamedX32, secondX32.port), obsProfile(obsName, 4455)],
+        });
+        return `${proof}, and the host still holds the OBS device with its password`;
+      });
+    },
+  },
+  {
+    id: "test-connection-obs",
+    action: "mute-group",
+    async run({ deck, step, startObs, openPanel, readPluginLog }) {
+      const obs = await startObs(obsPassword);
+      const panel = await openPanel();
+      await step("Add an OBS device", () => addObs(panel, obs.port));
+      await step("Test the connection of OBS", async () => {
+        await panel.testConnection(obsName);
+        const status = `Connected to ${loopbackHost} port ${obs.port}: OBS 30.2.2.`;
+        const proof = await testToStatus(panel, obsName, status);
+        await panel.screenshot("obs-connected");
+        assert.equal(obs.messages().length, 1, "OBS got a request");
+        return `${proof}, and OBS got only the sign-in`;
+      });
+      await step("Save a wrong password and test the connection", async () => {
+        await panel.edit(obsName);
+        await panel.fillDevice({ password: wrongPassword });
+        await saveObs(panel, obsName, obs.port);
+        assert.deepEqual(deck.globalSettings(), {
+          devices: [obsProfile(obsName, obs.port, wrongPassword)],
+        });
+        await panel.testConnection(obsName);
+        const status =
+          "OBS refused the password. Check the password in OBS: Tools, then WebSocket Server Settings.";
+        const proof = await testToStatus(panel, obsName, status);
+        await panel.screenshot("obs-wrong-password");
+        return proof;
+      });
+      await step("Stop OBS and test the connection", async () => {
+        await obs.stop();
+        await panel.testConnection(obsName);
+        const status = `No OBS WebSocket server at ${loopbackHost} port ${obs.port}. Start OBS, and turn on the server: Tools, then WebSocket Server Settings.`;
+        const proof = await testToStatus(panel, obsName, status);
+        await panel.screenshot("obs-stopped");
+        return proof;
+      });
+      await step("Read the log of the plugin", async () => {
+        const pluginLog = await readPluginLog();
+        assert.match(pluginLog, /Device profiles loaded/);
+        for (const password of [obsPassword, wrongPassword]) {
+          assert.ok(!pluginLog.includes(password), "The log holds a password");
+        }
+        return "the log holds no password";
       });
     },
   },

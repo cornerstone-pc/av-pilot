@@ -1,6 +1,7 @@
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer } from "node:net";
+import { startObsServer, type ReceivedMessage } from "../test/fakes/obs-server";
 import { startPtzOpticsServer, type LogEntry } from "../test/fakes/ptzoptics-server";
 import { startSpotifyServer, type ReceivedRequest } from "../test/fakes/spotify-server";
 import { startX32Server, type ReceivedPacket } from "../test/fakes/x32-server";
@@ -12,6 +13,7 @@ type FakePorts = {
   cameraUdp: number;
   cameraHttp: number;
   spotifyHttp: number;
+  obsWs: number;
 };
 
 export const fixedPorts: FakePorts = {
@@ -20,7 +22,20 @@ export const fixedPorts: FakePorts = {
   cameraUdp: 1259,
   cameraHttp: 8080,
   spotifyHttp: 8765,
+  obsWs: 4456,
 };
+
+const scenes = [
+  "intro",
+  "preside",
+  "silent prayer",
+  "camera only",
+  "praise",
+  "preach",
+  "PowerPoint only",
+  "outro",
+  "black",
+];
 
 export const playlists = [
   {
@@ -59,6 +74,16 @@ function describeSpotifyRequest({ method, url, body }: ReceivedRequest): string 
   return ["spotify http", method, url, content].join(" ").trimEnd();
 }
 
+function describeObsMessage({ message }: ReceivedMessage): string {
+  if (typeof message === "string") {
+    return "obs ws malformed";
+  }
+  const content = JSON.stringify(message, (key, value: unknown) =>
+    key === "authentication" ? undefined : value,
+  );
+  return `obs ws ${content}`;
+}
+
 async function assertFreePort(transport: "udp" | "tcp", port: number): Promise<void> {
   const server =
     transport === "udp"
@@ -82,6 +107,7 @@ export async function startFakes(ports: FakePorts, print: (line: string) => void
   await assertFreePort("udp", ports.cameraUdp);
   await assertFreePort("tcp", ports.cameraHttp);
   await assertFreePort("tcp", ports.spotifyHttp);
+  await assertFreePort("tcp", ports.obsWs);
 
   const x32 = await startX32Server({
     port: ports.x32Udp,
@@ -98,11 +124,17 @@ export async function startFakes(ports: FakePorts, print: (line: string) => void
     playlists,
     onRequest: (request) => print(describeSpotifyRequest(request)),
   });
+  const obs = startObsServer({
+    port: ports.obsWs,
+    scenes,
+    onMessage: (message) => print(describeObsMessage(message)),
+  });
   print(`x32 udp listens on ${loopbackHost}:${x32.port}`);
   print(`camera tcp listens on ${loopbackHost}:${camera.tcpPort}`);
   print(`camera udp listens on ${loopbackHost}:${camera.udpPort}`);
   print(`camera http listens on ${loopbackHost}:${camera.httpPort}`);
   print(`spotify http listens on ${loopbackHost}:${spotify.port}`);
+  print(`obs ws listens on ${loopbackHost}:${obs.port}`);
 
   return {
     ports: {
@@ -111,9 +143,10 @@ export async function startFakes(ports: FakePorts, print: (line: string) => void
       cameraUdp: camera.udpPort,
       cameraHttp: camera.httpPort,
       spotifyHttp: spotify.port,
+      obsWs: obs.port,
     },
     async stop(): Promise<void> {
-      await Promise.all([x32.stop(), camera.stop(), spotify.stop()]);
+      await Promise.all([x32.stop(), camera.stop(), spotify.stop(), obs.stop()]);
     },
   };
 }

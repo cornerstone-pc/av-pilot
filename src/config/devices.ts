@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { obsProfileSchema } from "../devices/obs";
 import { ptzopticsProfileSchema } from "../devices/ptzoptics";
 import { spotifyProfileSchema } from "../devices/spotify";
 import { x32ProfileSchema } from "../devices/x32";
@@ -7,6 +8,7 @@ const deviceProfileSchema = z.discriminatedUnion("kind", [
   ptzopticsProfileSchema,
   x32ProfileSchema,
   spotifyProfileSchema,
+  obsProfileSchema,
 ]);
 
 export type DeviceProfile = z.infer<typeof deviceProfileSchema>;

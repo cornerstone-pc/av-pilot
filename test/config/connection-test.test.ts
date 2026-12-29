@@ -2,18 +2,23 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createX32Clients } from "../../src/actions/x32-clients";
 import { describeConnection, testConnection } from "../../src/config/connection-test";
 import type { DeviceProfile } from "../../src/config/devices";
+import { createObsClient } from "../../src/devices/obs";
 import { createPtzOpticsClient } from "../../src/devices/ptzoptics";
 import { createX32Client } from "../../src/devices/x32";
+import { startObsServer } from "../fakes/obs-server";
 import { startPtzOpticsServer } from "../fakes/ptzoptics-server";
 import { startX32Server } from "../fakes/x32-server";
 
 const host = "127.0.0.1";
 const mixerAddress = { kind: "x32", host: "192.168.1.201", port: 10023 } as const;
 const cameraAddress = { kind: "ptzoptics", host: "192.168.1.88", port: 5678 } as const;
+const obsAddress = { kind: "obs", host: "192.168.1.30", port: 4455 } as const;
+const obsPassword = "example-password";
 
 describe("testConnection", () => {
   let mixer: Awaited<ReturnType<typeof startX32Server>>;
   let camera: Awaited<ReturnType<typeof startPtzOpticsServer>>;
+  let obs: ReturnType<typeof startObsServer>;
   let x32Clients: ReturnType<typeof createX32Clients>;
 
   async function run(
@@ -22,24 +27,32 @@ describe("testConnection", () => {
       mixerPort = mixer.port,
       cameraPort = camera.tcpPort,
       protocol = "visca-tcp",
-    }: { mixerPort?: number; cameraPort?: number; protocol?: "visca-tcp" | "http" } = {},
+      password = obsPassword,
+    }: {
+      mixerPort?: number;
+      cameraPort?: number;
+      protocol?: "visca-tcp" | "http";
+      password?: string;
+    } = {},
   ) {
     const mixerProfile = { kind: "x32", name: "X32", host, port: mixerPort } as const;
     const profiles: DeviceProfile[] = [
       mixerProfile,
       { kind: "ptzoptics", name: "Camera 1", host, port: cameraPort, protocol },
       { kind: "spotify", name: "Spotify", clientId: "client" },
+      { kind: "obs", name: "OBS", host, port: obs.port, password },
     ];
     x32Clients.setProfiles([mixerProfile]);
     return await testConnection(
       { event: "testConnection", device },
-      { profiles, x32Clients, openCamera: createPtzOpticsClient },
+      { profiles, x32Clients, openCamera: createPtzOpticsClient, openObs: createObsClient },
     );
   }
 
   beforeEach(async () => {
     mixer = await startX32Server();
     camera = await startPtzOpticsServer();
+    obs = startObsServer({ password: obsPassword });
     x32Clients = createX32Clients((profile) =>
       createX32Client({ ...profile, queryTimeoutMs: 100 }),
     );
@@ -49,6 +62,7 @@ describe("testConnection", () => {
     x32Clients.setProfiles([]);
     await mixer.stop();
     await camera.stop();
+    await obs.stop();
   });
 
   it("connects to the mixer", async () => {
@@ -104,6 +118,38 @@ describe("testConnection", () => {
     expect(camera.log()).toEqual([]);
   });
 
+  it("connects to OBS and sends no request", async () => {
+    expect(await run("OBS")).toEqual({
+      event: "connectionTested",
+      device: "OBS",
+      ok: true,
+      message: `Connected to ${host} port ${obs.port}: OBS 30.2.2.`,
+    });
+    expect(obs.log()).toMatchObject([{ message: { op: 1 } }]);
+  });
+
+  it("names a refused password of OBS and does not show it", async () => {
+    const reply = await run("OBS", { password: "wrong-password-text" });
+
+    expect(reply).toEqual({
+      event: "connectionTested",
+      device: "OBS",
+      ok: false,
+      message:
+        "OBS refused the password. Check the password in OBS: Tools, then WebSocket Server Settings.",
+    });
+  });
+
+  it("names a stopped OBS", async () => {
+    await obs.stop();
+
+    expect(await run("OBS")).toMatchObject({
+      device: "OBS",
+      ok: false,
+      message: expect.stringContaining(`No OBS WebSocket server at ${host} port ${obs.port}.`),
+    });
+  });
+
   it.each(["Unknown", "Spotify"])(
     "answers for the device %s that it cannot test",
     async (device) => {
@@ -145,6 +191,38 @@ describe("describeConnection", () => {
     ],
   ] as const)("describes the camera error %j", (error, message) => {
     expect(describeConnection(cameraAddress, { ok: false, error })).toBe(message);
+  });
+
+  it.each([
+    ["OBS 30.2.2", "Connected to 192.168.1.30 port 4455: OBS 30.2.2."],
+    [undefined, "Connected to 192.168.1.30 port 4455."],
+  ])("describes OBS with the version %p", (model, message) => {
+    expect(describeConnection(obsAddress, { ok: true, model })).toBe(message);
+  });
+
+  it.each([
+    [
+      { kind: "wrong-password" },
+      "OBS refused the password. Check the password in OBS: Tools, then WebSocket Server Settings.",
+    ],
+    [
+      { kind: "timeout", timeoutMs: 2000 },
+      "No answer from 192.168.1.30 port 4455. Check the address and that OBS runs.",
+    ],
+    [
+      { kind: "connection-failed", reason: "close code 1006" },
+      "No OBS WebSocket server at 192.168.1.30 port 4455. Start OBS, and turn on the server: Tools, then WebSocket Server Settings.",
+    ],
+    [
+      { kind: "connection-failed", reason: "close code 4010: Unsupported RPC version" },
+      "The connection to 192.168.1.30 port 4455 failed: close code 4010: Unsupported RPC version. Check the address and the network.",
+    ],
+    [
+      { kind: "unexpected-reply", message: "hello" },
+      "The connection to 192.168.1.30 port 4455 failed: unexpected-reply. Check the address and the network.",
+    ],
+  ] as const)("describes the OBS error %j", (error, message) => {
+    expect(describeConnection(obsAddress, { ok: false, error })).toBe(message);
   });
 
   it("gives the cause of a failed send to the mixer", () => {

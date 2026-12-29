@@ -1,4 +1,5 @@
 import { openSilentUdpServer } from "../test/fakes/clients";
+import { startObsServer } from "../test/fakes/obs-server";
 import { startPtzOpticsServer } from "../test/fakes/ptzoptics-server";
 import { startSpotifyServer } from "../test/fakes/spotify-server";
 import { startX32Server } from "../test/fakes/x32-server";
@@ -66,6 +67,19 @@ export async function startCameraFake() {
         .map((entry) =>
           entry.transport === "http" ? entry : { ...entry, raw: entry.raw.toString("hex") },
         ),
+    stop: (): Promise<void> => (stopped ??= server.stop()),
+  };
+}
+
+export async function startObsFake(password: string) {
+  const server = startObsServer({ password });
+  let stopped: Promise<void> | undefined;
+
+  return {
+    port: server.port,
+    messages: (): unknown[] => server.log().map(({ message }) => message),
+    packetLog: () =>
+      server.log().map(({ message, receivedAtMs }) => ({ atMs: receivedAtMs, message })),
     stop: (): Promise<void> => (stopped ??= server.stop()),
   };
 }
