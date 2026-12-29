@@ -13,11 +13,12 @@ type PanelOptions = {
 };
 
 type DeviceFields = {
-  type?: "X32 mixer" | "PTZOptics camera" | "Spotify";
+  type?: "X32 mixer" | "PTZOptics camera" | "Spotify" | "OBS";
   name?: string;
   host?: string;
   port?: number;
   clientId?: string;
+  password?: string;
 };
 
 type KeyField = "Device" | "Group" | "Strip" | "Mode" | "Song" | "Playback device";
@@ -62,6 +63,7 @@ export async function openPanel({
   const devices = page.locator("#devices");
   const keyField = (field: KeyField) => page.getByRole("combobox", { name: field, exact: true });
   const deviceField = (name: string) => devices.getByRole("textbox", { name, exact: true });
+  const passwordField = devices.getByLabel("Password", { exact: true });
   const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
   const fadeField = (field: FadeField) =>
     page.getByRole("spinbutton", { name: field, exact: true });
@@ -146,7 +148,8 @@ export async function openPanel({
     showsHoldLine: (): Promise<boolean> =>
       page.getByText("Hold the key for one second to save.", { exact: true }).isVisible(),
     deviceOptions: (): Promise<string[]> => keyField("Device").locator("option").allInnerTexts(),
-    async fillDevice({ type, name, host, port, clientId }: DeviceFields): Promise<void> {
+    async fillDevice(fields: DeviceFields): Promise<void> {
+      const { type, name, host, port, clientId, password } = fields;
       if (type !== undefined) {
         await devices.getByRole("combobox", { name: "Type", exact: true }).selectOption(type);
       }
@@ -162,6 +165,9 @@ export async function openPanel({
       }
       if (clientId !== undefined) {
         await deviceField("Client ID").fill(clientId);
+      }
+      if (password !== undefined) {
+        await passwordField.fill(password);
       }
     },
     fillMalformedHost: (): Promise<void> => deviceField("Host").fill(malformedHost),
@@ -187,6 +193,8 @@ export async function openPanel({
     listedDevices: (): Promise<string[]> => devices.locator("li span").allInnerTexts(),
     formTitle: (): Promise<string> => devices.locator("[data-title]").innerText(),
     formName: (): Promise<string> => deviceField("Name").inputValue(),
+    formPassword: (): Promise<string> => passwordField.inputValue(),
+    passwordFieldType: (): Promise<string | null> => passwordField.getAttribute("type"),
     formError: (): Promise<string> => devices.getByRole("alert").innerText(),
     async screenshot(name: string): Promise<void> {
       await page.screenshot({ path: join(evidenceFolder, `panel-${name}.png`), fullPage: true });

@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import type { Cleanup } from "./cleanup";
 import {
   startCameraFake,
+  startObsFake,
   startSilentConsole,
   startSpotifyFake,
   startX32Fake,
@@ -27,6 +28,7 @@ export type Stage = {
   readPluginLog: () => Promise<string>;
   startX32: (name?: string) => ReturnType<typeof startX32Fake>;
   startCamera: () => ReturnType<typeof startCameraFake>;
+  startObs: (password: string) => ReturnType<typeof startObsFake>;
   startSilentConsole: () => ReturnType<typeof startSilentConsole>;
 };
 
@@ -146,6 +148,7 @@ export async function runJourney({
       },
       startX32: (name = "x32") => addFake(name, startX32Fake),
       startCamera: () => addFake("camera", startCameraFake),
+      startObs: (password) => addFake("obs", () => startObsFake(password)),
       startSilentConsole: () => addFake("silent-console", startSilentConsole),
     });
     currentStep = "End";

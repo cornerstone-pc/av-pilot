@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-export const panelDeviceSchema = z.looseObject({ kind: z.enum(["x32", "ptzoptics", "spotify"]) });
+export const panelDeviceSchema = z.looseObject({
+  kind: z.enum(["x32", "ptzoptics", "spotify", "obs"]),
+});
 
 export const saveDevicesMessageSchema = z.object({
   event: z.literal("saveDevices"),

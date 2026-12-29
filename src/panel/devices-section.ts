@@ -52,6 +52,7 @@ const template = `
         <option value="x32">X32 mixer</option>
         <option value="ptzoptics">PTZOptics camera</option>
         <option value="spotify">Spotify</option>
+        <option value="obs">OBS</option>
       </select>
     </label>
     <label>Name <input name="name" autocomplete="off" /></label>
@@ -59,6 +60,7 @@ const template = `
     <label data-address>Port <input name="port" type="number" /></label>
     <label data-protocol>Protocol <select name="protocol"></select></label>
     <label data-client-id>Client ID <input name="clientId" autocomplete="off" /></label>
+    <label data-password>Password <input name="password" type="password" autocomplete="off" /></label>
     <p role="alert"></p>
     <button type="submit">Save</button>
     <button type="button" data-cancel>Cancel</button>
@@ -86,6 +88,8 @@ export function connectDevicesSection(
   const protocolSelect = find(section, "[name=protocol]", HTMLSelectElement);
   const clientIdLabel = find(section, "[data-client-id]", HTMLElement);
   const clientIdInput = find(section, "[name=clientId]", HTMLInputElement);
+  const passwordLabel = find(section, "[data-password]", HTMLElement);
+  const passwordInput = find(section, "[name=password]", HTMLInputElement);
   const errorLine = find(section, "[role=alert]", HTMLElement);
   const cancelButton = find(section, "[data-cancel]", HTMLButtonElement);
 
@@ -95,7 +99,8 @@ export function connectDevicesSection(
   let editedName: string | undefined;
   let finishSave = (): void => {};
 
-  function fillForm({ kind, name, host, port, protocol, clientId }: DeviceForm): void {
+  function fillForm(values: DeviceForm): void {
+    const { kind, name, host, port, protocol, clientId, password } = values;
     kindSelect.value = kind;
     nameInput.value = name;
     hostInput.value = host;
@@ -105,11 +110,13 @@ export function connectDevicesSection(
     );
     protocolSelect.value = protocol;
     clientIdInput.value = clientId;
+    passwordInput.value = password;
     for (const label of addressLabels) {
       label.hidden = kind === "spotify";
     }
     protocolLabel.hidden = kind !== "ptzoptics";
     clientIdLabel.hidden = kind !== "spotify";
+    passwordLabel.hidden = kind !== "obs";
   }
 
   function readForm(): DeviceForm {
@@ -265,8 +272,8 @@ export function connectDevicesSection(
   }
 
   kindSelect.addEventListener("change", () => {
-    const { kind, name, host, clientId } = readForm();
-    fillForm({ ...emptyForm(kind), name, host, clientId });
+    const { kind, name, host, clientId, password } = readForm();
+    fillForm({ ...emptyForm(kind), name, host, clientId, password });
   });
 
   form.addEventListener("submit", (event) => {

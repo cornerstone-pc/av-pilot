@@ -11,6 +11,13 @@ const camera = {
   port: 5678,
 } as const;
 const spotify = { kind: "spotify", name: "Spotify", clientId: "example-client-id" } as const;
+const obs = {
+  kind: "obs",
+  name: "OBS",
+  host: "192.0.2.30",
+  port: 4455,
+  password: " example password ",
+} as const;
 const tokens = {
   accessToken: "access",
   refreshToken: "refresh",
@@ -48,6 +55,12 @@ describe("saveDevices", () => {
       written: [{ devices: [mixer, camera] }],
       replies: [{ event: "devicesSaved" }],
     });
+  });
+
+  it("writes the password of an OBS device with no change", async () => {
+    expect((await save(message(mixer, obs), { devices: [obs] })).written).toEqual([
+      { devices: [mixer, obs] },
+    ]);
   });
 
   it("writes the values that the parser returns", async () => {

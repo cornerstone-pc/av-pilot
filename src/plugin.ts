@@ -27,6 +27,7 @@ import { readPlaylistSongs } from "./config/spotify-playlist-songs";
 import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
+import { createObsClient } from "./devices/obs";
 import { createPtzOpticsClient } from "./devices/ptzoptics";
 import { createSpotifyClient } from "./devices/spotify";
 import { createX32Client } from "./devices/x32";
@@ -121,6 +122,7 @@ async function sendConnectionTest(request: TestConnectionRequest): Promise<void>
       profiles: deviceProfiles,
       x32Clients,
       openCamera: createPtzOpticsClient,
+      openObs: createObsClient,
     }),
   );
 }

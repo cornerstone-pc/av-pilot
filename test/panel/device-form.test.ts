@@ -21,6 +21,13 @@ const camera = {
   protocol: "visca-tcp",
 } as const;
 const spotify = { kind: "spotify", name: "Spotify", clientId: "example-client-id" } as const;
+const obs = {
+  kind: "obs",
+  name: "OBS",
+  host: "192.0.2.30",
+  port: 4455,
+  password: " example password ",
+} as const;
 const mixerForm: DeviceForm = {
   kind: "x32",
   name: "X32",
@@ -28,6 +35,7 @@ const mixerForm: DeviceForm = {
   port: "10023",
   protocol: "visca-tcp",
   clientId: "",
+  password: "",
 };
 const cameraForm: DeviceForm = {
   kind: "ptzoptics",
@@ -36,6 +44,7 @@ const cameraForm: DeviceForm = {
   port: "5678",
   protocol: "visca-tcp",
   clientId: "",
+  password: "",
 };
 const spotifyForm: DeviceForm = {
   kind: "spotify",
@@ -44,11 +53,21 @@ const spotifyForm: DeviceForm = {
   port: "",
   protocol: "visca-tcp",
   clientId: "example-client-id",
+  password: "",
+};
+const obsForm: DeviceForm = {
+  kind: "obs",
+  name: "OBS",
+  host: "192.0.2.30",
+  port: "4455",
+  protocol: "visca-tcp",
+  clientId: "",
+  password: " example password ",
 };
 
 describe("listDevices", () => {
   it.each<[string, unknown, ListedDevice[]]>([
-    ["each profile", { devices: [spotify, mixer, camera] }, [spotify, mixer, camera]],
+    ["each profile", { devices: [spotify, mixer, camera, obs] }, [spotify, mixer, camera, obs]],
     [
       "an X32 without a port",
       { devices: [{ kind: "x32", name: "X32", host: "192.0.2.20" }] },
@@ -66,6 +85,7 @@ describe("emptyForm", () => {
     ["x32", "10023"],
     ["ptzoptics", "5678"],
     ["spotify", ""],
+    ["obs", "4455"],
   ])("starts a form for %s with port %s", (kind, port) => {
     expect(emptyForm(kind)).toEqual({
       kind,
@@ -74,6 +94,7 @@ describe("emptyForm", () => {
       port,
       protocol: "visca-tcp",
       clientId: "",
+      password: "",
     });
   });
 
@@ -91,6 +112,7 @@ describe("formOf", () => {
     [mixer, mixerForm],
     [camera, cameraForm],
     [spotify, spotifyForm],
+    [obs, obsForm],
     [
       { ...camera, protocol: "http", port: 80 },
       { ...cameraForm, protocol: "http", port: "80" },
@@ -110,6 +132,20 @@ describe("saveForm", () => {
       { ...spotifyForm, name: " Spotify ", clientId: " example-client-id " },
       undefined,
       [mixer, spotify],
+    ],
+    [
+      "adds an OBS device and keeps each character of its password",
+      [mixer],
+      { ...obsForm, name: " OBS ", host: " 192.0.2.30 " },
+      undefined,
+      [mixer, obs],
+    ],
+    [
+      "keeps the password of the OBS device after an edit of the X32",
+      [mixer, obs],
+      { ...mixerForm, port: "10024" },
+      "X32",
+      [{ ...mixer, port: 10024 }, obs],
     ],
     [
       "removes the space around the name and the host",
@@ -175,6 +211,7 @@ describe("describeDevice", () => {
     [mixer, "X32, 192.0.2.20, port 10023"],
     [camera, "PTZOptics camera, 192.0.2.10, port 5678, visca-tcp"],
     [spotify, "Spotify, client id example-client-id"],
+    [obs, "OBS, 192.0.2.30, port 4455"],
   ])("describes %j", (device, text) => {
     expect(describeDevice(device)).toBe(text);
   });
