@@ -23,10 +23,12 @@ The workflow finds the next tag, builds the plugin, and publishes the release. `
 
 | Source | Release | Manifest version |
 | --- | --- | --- |
-| Merge to `main` | Canary pre-release | `X.Y.Z`, then the run number: `0.1.0.57` |
+| Merge to `main` | Canary pre-release | `X.Y.Z`, then 1000 plus the run number: `0.1.0.1057` |
 | Kind `alpha` | Pre-release `vX.Y.Z-alpha.N` | `X.Y.Z.N` |
 | Kind `beta` | Pre-release `vX.Y.Z-beta.N` | `X.Y.Z.N` |
 | Kind `official` | Normal release `vX.Y.Z` | `X.Y.Z.0` |
+
+The canary number starts at 1000 so it never equals an alpha or beta number.
 
 Alpha and beta share one counter: the beta after `v0.1.0-alpha.2` is `v0.1.0-beta.3`.
 
