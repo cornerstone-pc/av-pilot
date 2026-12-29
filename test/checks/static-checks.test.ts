@@ -25,12 +25,14 @@ describe("oxlint", () => {
     expect(status).toBe(1);
     expect(violations).toEqual([
       ["src/actions/device-internals.ts", "eslint(no-restricted-imports)"],
+      ["src/actions/obs-internals.ts", "eslint(no-restricted-imports)"],
       ["src/block-comment.ts", "landmines(no-comments)"],
       ["src/bun-global-property.ts", "eslint(no-restricted-properties)"],
       ["src/bun-global.ts", "eslint(no-restricted-globals)"],
       ["src/bun-import.ts", "eslint(no-restricted-imports)"],
       ["src/bun-scheme-import.ts", "eslint(no-restricted-imports)"],
       ["src/console-log.ts", "eslint(no-console)"],
+      ["src/devices/ptzoptics/imports-obs.ts", "eslint(no-restricted-imports)"],
       ["src/devices/ptzoptics/imports-x32.ts", "eslint(no-restricted-imports)"],
       ["src/devices/spotify/imports-ptzoptics.ts", "eslint(no-restricted-imports)"],
       ["src/devices/x32/imports-bun.ts", "eslint(no-restricted-imports)"],

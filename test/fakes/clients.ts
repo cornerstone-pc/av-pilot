@@ -44,6 +44,49 @@ export async function openSilentUdpServer() {
   };
 }
 
+export function openSilentWebSocketServer() {
+  const disconnected = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: host,
+    port: 0,
+    fetch: (request, bunServer) =>
+      bunServer.upgrade(request) ? undefined : new Response("WebSocket only", { status: 426 }),
+    websocket: { message() {}, close: () => disconnected.resolve() },
+  });
+
+  return {
+    port: Number(server.url.port),
+    disconnected: disconnected.promise,
+    close: (): Promise<void> => server.stop(true),
+  };
+}
+
+export async function openWebSocketClient(port: number) {
+  const socket = new WebSocket(`ws://${host}:${port}`);
+  const received: unknown[] = [];
+  socket.addEventListener("message", ({ data }) => received.push(JSON.parse(String(data))));
+  const closeCode = new Promise<number>((resolve) => {
+    socket.addEventListener("close", ({ code }) => resolve(code));
+  });
+  await once(socket, "open");
+
+  return {
+    closeCode,
+    send: (message: object): void => socket.send(JSON.stringify(message)),
+    sendText: (text: string): void => socket.send(text),
+    async receive(): Promise<unknown> {
+      while (received.length === 0) {
+        await once(socket, "message");
+      }
+      return received.shift();
+    },
+    async close(): Promise<void> {
+      socket.close();
+      await closeCode;
+    },
+  };
+}
+
 export async function openTcpClient(port: number) {
   const socket = connect(port, host);
   let received = Buffer.alloc(0);

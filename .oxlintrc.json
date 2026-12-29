@@ -61,9 +61,9 @@
               },
               {
                 "group": [
-                  "**/devices/{ptzoptics,x32,spotify}/**",
-                  "!**/devices/{ptzoptics,x32,spotify}/index",
-                  "!**/devices/{ptzoptics,x32,spotify}/index.ts"
+                  "**/devices/{ptzoptics,x32,spotify,obs}/**",
+                  "!**/devices/{ptzoptics,x32,spotify,obs}/index",
+                  "!**/devices/{ptzoptics,x32,spotify,obs}/index.ts"
                 ],
                 "message": "Import a device module through its index.ts."
               }
@@ -88,7 +88,7 @@
                 "message": "A device module does not know Stream Deck. Use the SDK in src/actions/ or src/plugin.ts."
               },
               {
-                "regex": "(^|/)(ptzoptics|x32|spotify)(/|$)",
+                "regex": "(^|/)(ptzoptics|x32|spotify|obs)(/|$)",
                 "message": "A device module does not import another device module."
               }
             ]
