@@ -1,17 +1,15 @@
 import streamDeck, { action } from "@elgato/streamdeck";
-import { createX32Client } from "../devices/x32";
 import { MuteAction } from "./mute-action";
 import { createMuteChannelKeys } from "./mute-channel-keys";
+import type { X32Clients } from "./x32-clients";
 
 const logger = streamDeck.logger.createScope("Mute channel");
 
 @action({ UUID: "com.cornerstone-pc.av-pilot.mute-channel" })
 export class MuteChannelAction extends MuteAction {
-  constructor() {
+  constructor(clients: X32Clients) {
     super(
-      createMuteChannelKeys(createX32Client, (failure) =>
-        logger.error("Mute channel failed", failure),
-      ),
+      createMuteChannelKeys(clients, (failure) => logger.error("Mute channel failed", failure)),
       (message, error) => logger.error(message, error),
     );
   }

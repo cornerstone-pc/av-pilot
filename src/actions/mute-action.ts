@@ -6,7 +6,6 @@ import {
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import type { KeyPort, MuteKeys } from "./mute-keys";
-import type { X32Profile } from "./x32-clients";
 
 type LogError = (message: string, error: unknown) => void;
 
@@ -20,8 +19,8 @@ export abstract class MuteAction extends SingletonAction {
     this.#logError = logError;
   }
 
-  async setProfiles(profiles: X32Profile[]): Promise<void> {
-    await this.#keys.setProfiles(profiles);
+  async readConsoles(): Promise<void> {
+    await this.#keys.readConsoles();
   }
 
   override async onWillAppear(ev: WillAppearEvent): Promise<void> {

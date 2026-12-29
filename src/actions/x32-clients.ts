@@ -3,13 +3,20 @@ import type { createX32Client, OscMessage, x32ProfileSchema } from "../devices/x
 
 export type X32Profile = z.infer<typeof x32ProfileSchema>;
 export type X32Client = ReturnType<typeof createX32Client>;
-export type OpenX32Client = (profile: X32Profile) => X32Client;
+export type X32Clients = ReturnType<typeof createX32Clients>;
 
-export function createX32Clients(
-  openClient: OpenX32Client,
-  onMessage?: (device: string, message: OscMessage) => void,
-) {
+type X32Listener = {
+  showChange: (device: string, message: OscMessage) => void;
+  shownAddresses: (device: string) => string[];
+};
+
+export function createX32Clients(openClient: (profile: X32Profile) => X32Client) {
   const connections = new Map<string, { profile: X32Profile; client: X32Client }>();
+  const listeners: X32Listener[] = [];
+
+  function subscribe(device: string, client: X32Client, { showChange }: X32Listener): void {
+    client.subscribe((message) => showChange(device, message));
+  }
 
   function setProfiles(profiles: X32Profile[]): void {
     for (const [name, { profile, client }] of connections) {
@@ -24,16 +31,33 @@ export function createX32Clients(
     for (const profile of profiles) {
       if (!connections.has(profile.name)) {
         const client = openClient(profile);
-        if (onMessage !== undefined) {
-          client.subscribe((message) => onMessage(profile.name, message));
+        for (const listener of listeners) {
+          subscribe(profile.name, client, listener);
         }
         connections.set(profile.name, { profile, client });
       }
     }
   }
 
+  function addListener(listener: X32Listener): void {
+    listeners.push(listener);
+    for (const [device, { client }] of connections) {
+      subscribe(device, client, listener);
+    }
+  }
+
+  function readShownAddresses(device: string): void {
+    const client = connections.get(device)?.client;
+    const addresses = new Set(listeners.flatMap((listener) => listener.shownAddresses(device)));
+    for (const address of addresses) {
+      void client?.query(address);
+    }
+  }
+
   return {
     setProfiles,
+    addListener,
+    readShownAddresses,
     get: (device: string): X32Client | undefined => connections.get(device)?.client,
   };
 }

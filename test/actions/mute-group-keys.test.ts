@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createMuteGroupKeys, type MuteGroupFailure } from "../../src/actions/mute-group-keys";
+import { createX32Clients } from "../../src/actions/x32-clients";
 import { createX32Client } from "../../src/devices/x32";
 import { openSilentUdpServer, openUdpClient } from "../fakes/clients";
 import { recordMuteKey } from "../fakes/mute-key";
+import { withProfiles } from "../fakes/x32-keys";
 import { startX32Server } from "../fakes/x32-server";
 
 type Server = Awaited<ReturnType<typeof startX32Server>>;
@@ -18,19 +20,20 @@ const toggle = { ...mute, mode: "toggle" } as const;
 
 describe("createMuteGroupKeys", () => {
   let server: Server;
-  let keys: ReturnType<typeof createMuteGroupKeys>;
+  let keys: ReturnType<typeof createKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: MuteGroupFailure[];
   let silentServers: Awaited<ReturnType<typeof openSilentUdpServer>>[];
 
   function createKeys() {
-    return createMuteGroupKeys(
-      (options) => {
-        const client = createX32Client({ ...options, queryTimeoutMs: 150 });
-        clients.push(client);
-        return client;
-      },
-      (failure) => failures.push(failure),
+    const x32Clients = createX32Clients((options) => {
+      const client = createX32Client({ ...options, queryTimeoutMs: 150 });
+      clients.push(client);
+      return client;
+    });
+    return withProfiles(
+      x32Clients,
+      createMuteGroupKeys(x32Clients, (failure) => failures.push(failure)),
     );
   }
 

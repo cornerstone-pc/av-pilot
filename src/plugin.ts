@@ -7,6 +7,7 @@ import { PlayAtTimestampAction } from "./actions/play-at-timestamp";
 import { PlayPauseAction } from "./actions/play-pause";
 import { RawOscAction } from "./actions/raw-osc";
 import { RecorderAction } from "./actions/recorder";
+import { createX32Clients } from "./actions/x32-clients";
 import { parseDeviceProfiles } from "./config/devices";
 import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
@@ -25,13 +26,15 @@ import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
 import { createSpotifyClient } from "./devices/spotify";
+import { createX32Client } from "./devices/x32";
 
 const logger = streamDeck.logger.createScope("Devices");
-const muteGroupAction = new MuteGroupAction();
-const muteChannelAction = new MuteChannelAction();
-const fadeFaderAction = new FadeFaderAction();
-const rawOscAction = new RawOscAction();
-const recorderAction = new RecorderAction();
+const x32Clients = createX32Clients(createX32Client);
+const muteGroupAction = new MuteGroupAction(x32Clients);
+const muteChannelAction = new MuteChannelAction(x32Clients);
+const fadeFaderAction = new FadeFaderAction(x32Clients);
+const rawOscAction = new RawOscAction(x32Clients);
+const recorderAction = new RecorderAction(x32Clients);
 const recallPresetAction = new RecallPresetAction();
 const savePresetAction = new SavePresetAction();
 
@@ -79,11 +82,10 @@ function applyDeviceProfiles(globalSettings: unknown): void {
   if (result.ok) {
     logger.info("Device profiles loaded", { count: result.profiles.length });
     const mixers = result.profiles.filter((profile) => profile.kind === "x32");
-    void muteGroupAction.setProfiles(mixers);
-    void muteChannelAction.setProfiles(mixers);
-    fadeFaderAction.setProfiles(mixers);
-    rawOscAction.setProfiles(mixers);
-    void recorderAction.setProfiles(mixers);
+    x32Clients.setProfiles(mixers);
+    void muteGroupAction.readConsoles();
+    void muteChannelAction.readConsoles();
+    void recorderAction.readConsoles();
     const cameras = result.profiles.filter((profile) => profile.kind === "ptzoptics");
     recallPresetAction.setProfiles(cameras);
     savePresetAction.setProfiles(cameras);

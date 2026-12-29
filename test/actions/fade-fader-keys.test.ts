@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createFadeFaderKeys, type FadeFaderFailure } from "../../src/actions/fade-fader-keys";
+import { createX32Clients } from "../../src/actions/x32-clients";
 import { createX32Client } from "../../src/devices/x32";
 import { recordCameraKey } from "../fakes/camera-key";
 import { openSilentUdpServer } from "../fakes/clients";
@@ -17,6 +18,7 @@ function profile(port: number) {
 
 describe("createFadeFaderKeys", () => {
   let server: Awaited<ReturnType<typeof startX32Server>>;
+  let x32Clients: ReturnType<typeof createX32Clients>;
   let keys: ReturnType<typeof createFadeFaderKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: FadeFaderFailure[];
@@ -36,15 +38,13 @@ describe("createFadeFaderKeys", () => {
     clients = [];
     failures = [];
     server = await startX32Server();
-    keys = createFadeFaderKeys(
-      (options) => {
-        const client = createX32Client({ ...options, queryTimeoutMs: 150 });
-        clients.push(client);
-        return client;
-      },
-      (failure) => failures.push(failure),
-    );
-    keys.setProfiles([profile(server.port)]);
+    x32Clients = createX32Clients((options) => {
+      const client = createX32Client({ ...options, queryTimeoutMs: 150 });
+      clients.push(client);
+      return client;
+    });
+    keys = createFadeFaderKeys(x32Clients, (failure) => failures.push(failure));
+    x32Clients.setProfiles([profile(server.port)]);
   });
 
   afterEach(async () => {
@@ -153,7 +153,7 @@ describe("createFadeFaderKeys", () => {
 
   it("shows the alert when the console does not answer", async () => {
     const silent = await openSilentUdpServer();
-    keys.setProfiles([profile(silent.port)]);
+    x32Clients.setProfiles([profile(silent.port)]);
     const key = recordCameraKey();
     keys.press(key.port, musicUp);
     await key.firstMark;
@@ -167,7 +167,7 @@ describe("createFadeFaderKeys", () => {
     const key = recordCameraKey();
     keys.press(key.port, musicUp);
     await key.firstMark;
-    keys.setProfiles([]);
+    x32Clients.setProfiles([]);
     await sleep(50);
 
     expect(key.marks()).toEqual(["ok", "alert"]);

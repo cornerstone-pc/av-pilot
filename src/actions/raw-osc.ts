@@ -1,7 +1,6 @@
 import streamDeck, { action, SingletonAction, type KeyDownEvent } from "@elgato/streamdeck";
-import { createX32Client } from "../devices/x32";
-import { createRawOscKeys, type KeyPort } from "./raw-osc-keys";
-import type { X32Profile } from "./x32-clients";
+import { createRawOscKeys, type KeyPort, type RawOscKeys } from "./raw-osc-keys";
+import type { X32Clients } from "./x32-clients";
 
 const logger = streamDeck.logger.createScope("Raw OSC");
 
@@ -18,12 +17,11 @@ function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
 
 @action({ UUID: "com.cornerstone-pc.av-pilot.raw-osc" })
 export class RawOscAction extends SingletonAction {
-  readonly #keys = createRawOscKeys(createX32Client, (failure) =>
-    logger.error("Raw OSC failed", failure),
-  );
+  readonly #keys: RawOscKeys;
 
-  setProfiles(profiles: X32Profile[]): void {
-    this.#keys.setProfiles(profiles);
+  constructor(clients: X32Clients) {
+    super();
+    this.#keys = createRawOscKeys(clients, (failure) => logger.error("Raw OSC failed", failure));
   }
 
   override async onKeyDown(ev: KeyDownEvent): Promise<void> {

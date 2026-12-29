@@ -6,9 +6,8 @@ import streamDeck, {
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import { createX32Client } from "../devices/x32";
-import { createRecorderKeys, type KeyPort } from "./recorder-keys";
-import type { X32Profile } from "./x32-clients";
+import { createRecorderKeys, type KeyPort, type RecorderKeys } from "./recorder-keys";
+import type { X32Clients } from "./x32-clients";
 
 const logger = streamDeck.logger.createScope("Recorder");
 
@@ -26,13 +25,18 @@ function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
 
 @action({ UUID: "com.cornerstone-pc.av-pilot.recorder" })
 export class RecorderAction extends SingletonAction {
-  readonly #keys = createRecorderKeys({
-    openClient: createX32Client,
-    reportFailure: (failure) => logger.error("Recorder failed", failure),
-  });
+  readonly #keys: RecorderKeys;
 
-  async setProfiles(profiles: X32Profile[]): Promise<void> {
-    await this.#keys.setProfiles(profiles);
+  constructor(clients: X32Clients) {
+    super();
+    this.#keys = createRecorderKeys({
+      clients,
+      reportFailure: (failure) => logger.error("Recorder failed", failure),
+    });
+  }
+
+  async readConsoles(): Promise<void> {
+    await this.#keys.readConsoles();
   }
 
   override async onWillAppear(ev: WillAppearEvent): Promise<void> {

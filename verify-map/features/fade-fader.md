@@ -36,7 +36,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- fade-fa
 - The console has 1024 fader steps. The plugin sends the exact target, and the fake holds the nearest step. 0 dB is 0.7498, not 0.75.
 - The panel saves the key only when the level and the duration are both valid. An empty field shows its error line.
 - The OK mark means that the console answered and the fade started. It does not mean that the fade ended.
-- The two mute actions of the plugin send `/xremote` to each X32, so a journey shows that packet. The test `holds no subscription to the changes of the console` covers this action alone.
+- The plugin holds one shared `/xremote` subscription on each X32, so a journey shows that packet. The test `holds no subscription to the changes of the console` covers this action alone.
 - A fade that a second fade replaces shows no alert.
 - The harness has one key, so `second-fade` changes the settings of that key. The test `stops the first fade when a second key fades the same strip` covers two keys.
 - A fader that already has the level gets no write. The key shows the OK mark.

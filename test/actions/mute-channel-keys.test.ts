@@ -3,9 +3,11 @@ import {
   createMuteChannelKeys,
   type MuteChannelFailure,
 } from "../../src/actions/mute-channel-keys";
+import { createX32Clients } from "../../src/actions/x32-clients";
 import { createX32Client } from "../../src/devices/x32";
 import { openSilentUdpServer, openUdpClient } from "../fakes/clients";
 import { recordMuteKey } from "../fakes/mute-key";
+import { withProfiles } from "../fakes/x32-keys";
 import { startX32Server } from "../fakes/x32-server";
 
 const auxIn = "/auxin/05/mix/on";
@@ -22,9 +24,21 @@ function profile(port: number) {
 
 describe("createMuteChannelKeys", () => {
   let server: Awaited<ReturnType<typeof startX32Server>>;
-  let keys: ReturnType<typeof createMuteChannelKeys>;
+  let keys: ReturnType<typeof createKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: MuteChannelFailure[];
+
+  function createKeys() {
+    const x32Clients = createX32Clients((options) => {
+      const client = createX32Client({ ...options, queryTimeoutMs: 150 });
+      clients.push(client);
+      return client;
+    });
+    return withProfiles(
+      x32Clients,
+      createMuteChannelKeys(x32Clients, (failure) => failures.push(failure)),
+    );
+  }
 
   function writes(): Buffer[] {
     return server
@@ -46,14 +60,7 @@ describe("createMuteChannelKeys", () => {
     clients = [];
     failures = [];
     server = await startX32Server();
-    keys = createMuteChannelKeys(
-      (options) => {
-        const client = createX32Client({ ...options, queryTimeoutMs: 150 });
-        clients.push(client);
-        return client;
-      },
-      (failure) => failures.push(failure),
-    );
+    keys = createKeys();
     await keys.setProfiles([profile(server.port)]);
   });
 

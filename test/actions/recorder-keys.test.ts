@@ -5,10 +5,12 @@ import {
   createRecorderKeys,
   type RecorderFailure,
 } from "../../src/actions/recorder-keys";
+import { createX32Clients } from "../../src/actions/x32-clients";
 import { createX32Client } from "../../src/devices/x32";
 import { waitUntil } from "../../verify/wait";
 import { openSilentUdpServer, openUdpClient } from "../fakes/clients";
 import { recordRecorderKey } from "../fakes/recorder-key";
+import { withProfiles } from "../fakes/x32-keys";
 import { startX32Server } from "../fakes/x32-server";
 
 const record = { device: "X32", mode: "record" } as const;
@@ -34,11 +36,30 @@ function profile(port: number) {
 
 describe("createRecorderKeys", () => {
   let server: Awaited<ReturnType<typeof startX32Server>>;
-  let keys: ReturnType<typeof createRecorderKeys>;
+  let keys: ReturnType<typeof createKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: RecorderFailure[];
   let waits: number[];
   let duringWait: () => Promise<void>;
+
+  function createKeys(
+    options: { queryTimeoutMs?: number; wait?: (ms: number) => Promise<void> } = {},
+  ) {
+    const { queryTimeoutMs, wait } = options;
+    const x32Clients = createX32Clients((profileOptions) => {
+      const client = createX32Client({ ...profileOptions, queryTimeoutMs });
+      clients.push(client);
+      return client;
+    });
+    return withProfiles(
+      x32Clients,
+      createRecorderKeys({
+        clients: x32Clients,
+        reportFailure: (failure) => failures.push(failure),
+        wait,
+      }),
+    );
+  }
 
   function writes(): Buffer[] {
     return server
@@ -64,13 +85,8 @@ describe("createRecorderKeys", () => {
     waits = [];
     duringWait = async () => {};
     server = await startX32Server();
-    keys = createRecorderKeys({
-      openClient(options) {
-        const client = createX32Client({ ...options, queryTimeoutMs: 150 });
-        clients.push(client);
-        return client;
-      },
-      reportFailure: (failure) => failures.push(failure),
+    keys = createKeys({
+      queryTimeoutMs: 150,
       async wait(ms) {
         waits.push(ms);
         await duringWait();
@@ -99,14 +115,7 @@ describe("createRecorderKeys", () => {
   });
 
   it("shows the state of a key that appears before the devices load", async () => {
-    const early = createRecorderKeys({
-      openClient(options) {
-        const client = createX32Client(options);
-        clients.push(client);
-        return client;
-      },
-      reportFailure: (failure) => failures.push(failure),
-    });
+    const early = createKeys();
     const key = recordRecorderKey();
     await early.show("key", key.port, record);
     expect(key.alerts()).toBe(0);
