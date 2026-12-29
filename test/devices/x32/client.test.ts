@@ -10,7 +10,7 @@ type QueryResult = Awaited<ReturnType<Client["query"]>>;
 
 const host = "127.0.0.1";
 const muteGroup = "/config/mute/1";
-const unansweredAddress = "/-stat/tape/state";
+const unansweredAddress = "/-stat/screen/screen";
 const activateMuteGroup: OscMessage = { address: muteGroup, args: [{ type: "i", value: 1 }] };
 const activateMuteGroupPacket = Buffer.from("/config/mute/1\0\0,i\0\0\0\0\0\x01");
 const timeout = { ok: false, error: { kind: "timeout" } } as const;

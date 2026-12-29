@@ -105,8 +105,8 @@ export async function runJourney({
     await step("Launch", async () => {
       await waitUntil("the plugin registers", () => deck.isConnected("plugin"));
       deck.placeKey();
-      const isMuteKey = journey.action === "mute-group" || journey.action === "mute-channel";
-      const readySignal = isMuteKey ? "showAlert" : "getGlobalSettings";
+      const hasLiveState = ["mute-group", "mute-channel", "recorder"].includes(journey.action);
+      const readySignal = hasLiveState ? "showAlert" : "getGlobalSettings";
       await waitUntil(`the plugin sends ${readySignal}`, () =>
         deck.receivedSince(0).some(({ event }) => event === readySignal),
       );

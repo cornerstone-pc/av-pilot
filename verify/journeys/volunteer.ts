@@ -8,9 +8,11 @@ import type { StreamDeckHost } from "../stream-deck-host";
 import { waitUntil } from "../wait";
 
 type MuteState = 0 | 1;
-type KeyChoice = { device: string; mode: "Mute" | "Unmute" | "Toggle" } & (
+type MuteChoice = { device: string; mode: "Mute" | "Unmute" | "Toggle" } & (
   { group: number } | { strip: string }
 );
+type RecorderChoice = { device: string; mode: "Record" | "Stop" | "Toggle" };
+type KeyChoice = MuteChoice | RecorderChoice;
 type KeyPress = { deck: StreamDeckHost; x32: X32Fake; state: MuteState };
 type MuteTarget = { name: string; packet: string; isMuted: () => boolean };
 
@@ -26,7 +28,7 @@ export function countSince(deck: StreamDeckHost, mark: number, event: string): n
   return deck.receivedSince(mark).filter((message) => message.event === event).length;
 }
 
-function lastState(deck: StreamDeckHost, mark: number): number | undefined {
+export function lastState(deck: StreamDeckHost, mark: number): number | undefined {
   return deck
     .receivedSince(mark)
     .flatMap((message) => (message.event === "setState" ? [message.payload.state] : []))
@@ -68,12 +70,12 @@ export async function configureKey(
   answer: "setState" | "showAlert" = "setState",
 ): Promise<string> {
   await pickField(deck, panel, ["Device", choice.device], answer);
-  await pickField(
-    deck,
-    panel,
-    "strip" in choice ? ["Strip", choice.strip] : ["Group", String(choice.group)],
-    answer,
-  );
+  if ("strip" in choice) {
+    await pickField(deck, panel, ["Strip", choice.strip], answer);
+  }
+  if ("group" in choice) {
+    await pickField(deck, panel, ["Group", String(choice.group)], answer);
+  }
   await pickField(deck, panel, ["Mode", choice.mode], answer);
   await panel.screenshot("key-settings");
   return `the host got setSettings, and the plugin answered with ${answer}`;
