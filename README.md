@@ -12,11 +12,24 @@ Custom Elgato Stream Deck plugin for Cornerstone Presbyterian Church AV (PTZOpti
 
 Each merge to `main` replaces the canary. The link to the canary does not change: [download the canary](https://github.com/cornerstone-pc/av-pilot/releases/download/canary/com.cornerstone-pc.av-pilot.streamDeckPlugin).
 
-To publish a different release, push a tag. The table shows the three tag forms and the manifest version of each release:
+To publish a different release:
+
+1. Open the Actions tab on GitHub.
+2. Choose the workflow `Release`.
+3. Choose `Run workflow` and keep the branch `main`.
+4. Choose the kind: `alpha`, `beta`, or `official`.
+
+The workflow finds the next tag, builds the plugin, and publishes the release. `X.Y.Z` is the version in `package.json`:
 
 | Source | Release | Manifest version |
 | --- | --- | --- |
-| Merge to `main` | Canary pre-release | `X.Y.Z` of `package.json`, then the run number: `0.1.0.57` |
-| Tag `vX.Y.Z-alpha.N` | Pre-release | `X.Y.Z.N` |
-| Tag `vX.Y.Z-beta.N` | Pre-release | `X.Y.Z.N` |
-| Tag `vX.Y.Z` | Normal release | `X.Y.Z.0` |
+| Merge to `main` | Canary pre-release | `X.Y.Z`, then the run number: `0.1.0.57` |
+| Kind `alpha` | Pre-release `vX.Y.Z-alpha.N` | `X.Y.Z.N` |
+| Kind `beta` | Pre-release `vX.Y.Z-beta.N` | `X.Y.Z.N` |
+| Kind `official` | Normal release `vX.Y.Z` | `X.Y.Z.0` |
+
+Alpha and beta share one counter: the beta after `v0.1.0-alpha.2` is `v0.1.0-beta.3`.
+
+After an official release, a PR must raise the version in `package.json`. The workflow rejects each kind until then.
+
+You can also push a tag in one of these three forms. The tag then sets the version.
