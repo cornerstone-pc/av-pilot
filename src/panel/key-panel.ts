@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { deviceOptions, type DeviceKind } from "./device-options";
+import { deviceOptions, optionalDeviceOptions, type DeviceKind } from "./device-options";
 import { connectDevicesSection } from "./devices-section";
 import { find } from "./find-element";
+import { showOptions } from "./show-options";
 import { globalSettingsMessageSchema } from "./stream-deck-messages";
 
 const actionInfoSchema = z.object({
@@ -9,8 +10,16 @@ const actionInfoSchema = z.object({
   payload: z.object({ settings: z.unknown() }),
 });
 
+type OptionalDeviceField = {
+  select: HTMLSelectElement;
+  deviceKind: DeviceKind;
+  emptyLabel: string;
+  savedDevice: (settings: unknown) => string;
+};
+
 type KeyPanelOptions = {
   deviceKind: DeviceKind;
+  optionalDevice?: OptionalDeviceField;
   fields: HTMLElement[];
   connectFields?: (socket: WebSocket, sender: { action: string; context: string }) => void;
   showKey: (key: { action: string; settings: unknown }) => string;
@@ -19,6 +28,7 @@ type KeyPanelOptions = {
 
 export function connectKeyPanel({
   deviceKind,
+  optionalDevice,
   fields,
   connectFields,
   showKey,
@@ -27,15 +37,17 @@ export function connectKeyPanel({
   const deviceSelect = find(document, "#device", HTMLSelectElement);
 
   function showDevices(globalSettings: unknown, savedDevice: string): void {
-    const options = deviceOptions(globalSettings, savedDevice, deviceKind).map(
-      ({ value, label, isDisabled }) => {
-        const option = new Option(label, value);
-        option.disabled = isDisabled;
-        return option;
-      },
-    );
-    deviceSelect.replaceChildren(...options);
-    deviceSelect.value = savedDevice;
+    const options = deviceOptions(globalSettings, savedDevice, deviceKind);
+    showOptions(deviceSelect, options, savedDevice);
+  }
+
+  function showOptionalDevices(
+    field: OptionalDeviceField,
+    globalSettings: unknown,
+    savedDevice: string,
+  ): void {
+    const options = optionalDeviceOptions(globalSettings, savedDevice, field);
+    showOptions(field.select, options, savedDevice);
   }
 
   function connectElgatoStreamDeckSocket(
@@ -47,6 +59,9 @@ export function connectKeyPanel({
   ): void {
     const { action, payload } = actionInfoSchema.parse(JSON.parse(actionInfo));
     showDevices({}, showKey({ action, settings: payload.settings }));
+    if (optionalDevice !== undefined) {
+      showOptionalDevices(optionalDevice, {}, optionalDevice.savedDevice(payload.settings));
+    }
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
     const send = (message: object): void => socket.send(JSON.stringify(message));
@@ -61,7 +76,11 @@ export function connectKeyPanel({
     socket.addEventListener("message", ({ data }) => {
       const message = globalSettingsMessageSchema.safeParse(JSON.parse(data));
       if (message.success) {
-        showDevices(message.data.payload.settings, deviceSelect.value);
+        const { settings } = message.data.payload;
+        showDevices(settings, deviceSelect.value);
+        if (optionalDevice !== undefined) {
+          showOptionalDevices(optionalDevice, settings, optionalDevice.select.value);
+        }
       }
     });
 
@@ -71,7 +90,8 @@ export function connectKeyPanel({
         send({ event: "setSettings", action, context: uuid, payload: settings });
       }
     };
-    for (const field of [deviceSelect, ...fields]) {
+    const deviceSelects = optionalDevice ? [deviceSelect, optionalDevice.select] : [deviceSelect];
+    for (const field of [...deviceSelects, ...fields]) {
       field.addEventListener("change", saveSettings);
     }
   }

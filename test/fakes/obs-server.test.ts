@@ -108,6 +108,29 @@ describe("startObsServer", () => {
     expect(server.programScene()).toBe("worship");
   });
 
+  it("records each change of the program scene", async () => {
+    await signIn();
+    for (const sceneName of ["black", "lobby", "preach"]) {
+      client.send(request("SetCurrentProgramScene", { sceneName }));
+      await client.receive();
+    }
+
+    const changes = server.sceneChanges();
+    expect(changes.map(({ sceneName }) => sceneName)).toEqual(["black", "preach"]);
+    const [blackAtMs = 0, preachAtMs = 0] = changes.map(({ changedAtMs }) => changedAtMs);
+    expect(preachAtMs).toBeGreaterThan(blackAtMs);
+  });
+
+  it("refuses a scene that OBS no longer has", async () => {
+    server.setScenes(["worship", "black"]);
+    await signIn();
+
+    client.send(request("SetCurrentProgramScene", { sceneName: "preach" }));
+
+    expect(await client.receive()).toMatchObject({ d: { requestStatus: { code: 600 } } });
+    expect(server.scenes()).toEqual(["worship", "black"]);
+  });
+
   it("closes with 4007 for a request before Identify", async () => {
     client.send(request("GetSceneList"));
 

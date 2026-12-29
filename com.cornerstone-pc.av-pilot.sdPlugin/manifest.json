@@ -163,6 +163,19 @@
           "Image": "imgs/actions/save-preset/key"
         }
       ]
+    },
+    {
+      "Name": "Stream View",
+      "UUID": "com.cornerstone-pc.av-pilot.stream-view",
+      "Icon": "imgs/actions/stream-view/icon",
+      "Tooltip": "Shows an OBS scene, and moves a PTZOptics camera to a preset first.",
+      "PropertyInspectorPath": "ui/stream-view.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/stream-view/key"
+        }
+      ]
     }
   ]
 }

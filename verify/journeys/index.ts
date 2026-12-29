@@ -8,6 +8,7 @@ import { playPauseJourneys } from "./play-pause";
 import { rawOscJourneys } from "./raw-osc";
 import { recorderJourneys } from "./recorder";
 import { spotifySignInJourneys } from "./spotify-sign-in";
+import { streamViewJourneys } from "./stream-view";
 
 export const features = [
   { name: "mute-group", journeys: muteGroupJourneys },
@@ -20,4 +21,5 @@ export const features = [
   { name: "spotify-sign-in", journeys: spotifySignInJourneys },
   { name: "play-at-timestamp", journeys: playAtTimestampJourneys },
   { name: "play-pause", journeys: playPauseJourneys },
+  { name: "stream-view", journeys: streamViewJourneys },
 ];

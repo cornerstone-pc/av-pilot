@@ -21,7 +21,17 @@ type DeviceFields = {
   password?: string;
 };
 
-type KeyField = "Device" | "Group" | "Strip" | "Mode" | "Song" | "Playback device";
+type KeyField =
+  | "Device"
+  | "Group"
+  | "Strip"
+  | "Mode"
+  | "Song"
+  | "Playback device"
+  | "OBS"
+  | "Scene"
+  | "Camera"
+  | "Move scene";
 
 type FadeField = "Level (dB)" | "Duration (s)";
 
@@ -67,6 +77,7 @@ export async function openPanel({
   const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
   const fadeField = (field: FadeField) =>
     page.getByRole("spinbutton", { name: field, exact: true });
+  const moveTimeField = page.getByRole("spinbutton", { name: "Move time (s)", exact: true });
   const addressField = page.getByRole("textbox", { name: "Address", exact: true });
   const argumentType = (number: number) =>
     page.getByRole("combobox", { name: `Argument ${number} type`, exact: true });
@@ -87,12 +98,21 @@ export async function openPanel({
     async pick(field: KeyField, label: string): Promise<void> {
       await keyField(field).selectOption({ label });
     },
+    choices: (field: KeyField): Promise<string[]> =>
+      keyField(field).locator("option").allInnerTexts(),
     preset: (): Promise<string> => presetField.inputValue(),
     async typePreset(text: string): Promise<void> {
       await presetField.fill(text);
       await presetField.press("Tab");
     },
     presetError: (): Promise<string> => page.locator("#preset-error").innerText(),
+    moveTime: (): Promise<string> => moveTimeField.inputValue(),
+    async typeMoveTime(text: string): Promise<void> {
+      await moveTimeField.fill(text);
+      await moveTimeField.press("Tab");
+    },
+    moveTimeError: (): Promise<string> => page.locator("#move-seconds-error").innerText(),
+    obsError: (): Promise<string> => page.locator("#obs-error").innerText(),
     fadeValue: (field: FadeField): Promise<string> => fadeField(field).inputValue(),
     async typeFadeValue(field: FadeField, text: string): Promise<void> {
       await fadeField(field).fill(text);

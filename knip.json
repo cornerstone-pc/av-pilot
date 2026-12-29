@@ -10,6 +10,7 @@
     "src/panel/play-at-timestamp.ts",
     "src/panel/play-pause.ts",
     "src/panel/camera-preset.ts",
+    "src/panel/stream-view.ts",
     "test/**/*.test.ts"
   ],
   "project": [

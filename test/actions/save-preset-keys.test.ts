@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { createCameraClients } from "../../src/actions/camera-clients";
 import type { PresetFailure } from "../../src/actions/camera-presets";
 import { createSavePresetKeys } from "../../src/actions/save-preset-keys";
 import { createPtzOpticsClient } from "../../src/devices/ptzoptics";
@@ -20,12 +21,13 @@ describe("createSavePresetKeys", () => {
   beforeEach(async () => {
     camera = await startPtzOpticsServer();
     failures = [];
+    const cameras = createCameraClients(createPtzOpticsClient);
     keys = createSavePresetKeys({
-      openClient: createPtzOpticsClient,
+      cameras,
       reportFailure: (failure) => failures.push(failure),
       holdLimitMs: 50,
     });
-    keys.setProfiles([
+    cameras.setProfiles([
       {
         kind: "ptzoptics",
         name: device,

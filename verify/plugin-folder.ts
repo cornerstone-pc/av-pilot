@@ -14,6 +14,7 @@ export const compiledFiles = [
   "bin/play-at-timestamp-panel.js",
   "bin/play-pause-panel.js",
   "bin/camera-preset-panel.js",
+  "bin/stream-view-panel.js",
 ];
 
 const manifestSchema = z.object({
@@ -36,7 +37,8 @@ export type ActionName =
   | "play-at-timestamp"
   | "play-pause"
   | "recall-preset"
-  | "save-preset";
+  | "save-preset"
+  | "stream-view";
 
 export function actionId(name: ActionName): string {
   return `${manifest.UUID}.${name}`;

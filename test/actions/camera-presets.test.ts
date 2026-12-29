@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
-import {
-  createCameraPresets,
-  type CameraProfile,
-  type PresetFailure,
-} from "../../src/actions/camera-presets";
+import { createCameraClients, type CameraProfile } from "../../src/actions/camera-clients";
+import { createCameraPresets, type PresetFailure } from "../../src/actions/camera-presets";
 import { createPtzOpticsClient } from "../../src/devices/ptzoptics";
 import { recordCameraKey } from "../fakes/camera-key";
 import { startPtzOpticsServer } from "../fakes/ptzoptics-server";
@@ -21,16 +18,20 @@ function profile(port: number, name = "Camera 1"): CameraProfile {
 describe("createCameraPresets", () => {
   let camera: Awaited<ReturnType<typeof startPtzOpticsServer>>;
   let failures: PresetFailure[];
+  let cameras: ReturnType<typeof createCameraClients>;
   let presets: ReturnType<typeof createCameraPresets>;
 
   beforeEach(async () => {
     camera = await startPtzOpticsServer();
     failures = [];
+    cameras = createCameraClients((address) =>
+      createPtzOpticsClient({ ...address, timeoutMs: 100 }),
+    );
     presets = createCameraPresets("recallPreset", {
-      openClient: (address) => createPtzOpticsClient({ ...address, timeoutMs: 100 }),
+      cameras,
       reportFailure: (failure) => failures.push(failure),
     });
-    presets.setProfiles([profile(camera.tcpPort)]);
+    cameras.setProfiles([profile(camera.tcpPort)]);
   });
 
   afterEach(async () => {
@@ -49,7 +50,7 @@ describe("createCameraPresets", () => {
 
   it("sends each press to the camera of its settings", async () => {
     const second = await startPtzOpticsServer();
-    presets.setProfiles([profile(camera.tcpPort), profile(second.tcpPort, "Camera 2")]);
+    cameras.setProfiles([profile(camera.tcpPort), profile(second.tcpPort, "Camera 2")]);
     await presets.run(recordCameraKey().port, settings);
     await presets.run(recordCameraKey().port, { device: "Camera 2", preset: 7 });
     const lastPresets = [camera.state().lastPreset, second.state().lastPreset];
@@ -75,7 +76,7 @@ describe("createCameraPresets", () => {
   it.each(["visca-udp", "http"] as const)(
     "shows the alert and sends nothing with the protocol %s",
     async (protocol) => {
-      presets.setProfiles([{ ...profile(camera.tcpPort), protocol }]);
+      cameras.setProfiles([{ ...profile(camera.tcpPort), protocol }]);
       const key = recordCameraKey();
       await presets.run(key.port, settings);
 
@@ -90,7 +91,7 @@ describe("createCameraPresets", () => {
   it("shows the alert when the camera is stopped", async () => {
     const stopped = await startPtzOpticsServer();
     await stopped.stop();
-    presets.setProfiles([profile(stopped.tcpPort)]);
+    cameras.setProfiles([profile(stopped.tcpPort)]);
     const key = recordCameraKey();
     await presets.run(key.port, settings);
 
@@ -113,7 +114,7 @@ describe("createCameraPresets", () => {
     });
     server.listen(0, host);
     await once(server, "listening");
-    presets.setProfiles([profile(portOf(server.address()))]);
+    cameras.setProfiles([profile(portOf(server.address()))]);
     const key = recordCameraKey();
     await presets.run(key.port, settings);
     const closed = once(server, "close");

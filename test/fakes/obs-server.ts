@@ -6,6 +6,8 @@ type Socket = ServerWebSocket<undefined>;
 
 export type ReceivedMessage = { message: unknown; receivedAtMs: number };
 
+type SceneChange = { sceneName: string; changedAtMs: number };
+
 type ObsServerOptions = {
   port?: number;
   scenes?: string[];
@@ -67,11 +69,13 @@ function sha256(text: string): string {
 
 export function startObsServer({
   port = 0,
-  scenes = ["worship", "preach", "black"],
+  scenes: firstScenes = ["worship", "preach", "black"],
   password = "",
   onMessage,
 }: ObsServerOptions = {}) {
+  let scenes = firstScenes;
   let programScene = scenes[0] ?? null;
+  const sceneChanges: SceneChange[] = [];
   const log: ReceivedMessage[] = [];
   const salt = randomBytes(32).toString("base64");
   const challenges = new Map<Socket, string>();
@@ -120,6 +124,7 @@ export function startObsServer({
       return { code: statusCodes.resourceNotFound, comment: `No scene has the name ${sceneName}` };
     }
     programScene = sceneName;
+    sceneChanges.push({ sceneName, changedAtMs: performance.now() });
     return { code: statusCodes.success };
   }
 
@@ -196,7 +201,11 @@ export function startObsServer({
     port: Number(server.url.port),
     log: (): readonly ReceivedMessage[] => [...log],
     programScene: (): string | null => programScene,
+    sceneChanges: (): readonly SceneChange[] => [...sceneChanges],
     scenes: (): readonly string[] => [...scenes],
+    setScenes(nextScenes: string[]): void {
+      scenes = nextScenes;
+    },
     stop: (): Promise<void> => server.stop(true),
   };
 }

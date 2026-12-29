@@ -25,7 +25,7 @@ export const fixedPorts: FakePorts = {
   obsWs: 4456,
 };
 
-const scenes = [
+export const scenes = [
   "intro",
   "preside",
   "silent prayer",

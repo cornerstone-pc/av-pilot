@@ -5,10 +5,10 @@ const listedDevicesSchema = z.object({
   devices: z.array(z.object({ kind: z.string(), name: deviceName })),
 });
 
-export type DeviceKind = "x32" | "ptzoptics" | "spotify";
+export type DeviceKind = "x32" | "ptzoptics" | "spotify" | "obs";
 type DeviceOption = { value: string; label: string; isDisabled: boolean };
 
-const kindNames = { x32: "X32", ptzoptics: "PTZOptics", spotify: "Spotify" } as const;
+const kindNames = { x32: "X32", ptzoptics: "PTZOptics", spotify: "Spotify", obs: "OBS" } as const;
 
 export function deviceOptions(
   globalSettings: unknown,
@@ -29,4 +29,16 @@ export function deviceOptions(
   }
   const label = savedDevice === "" ? "Select a device" : `${savedDevice} (no device profile)`;
   return [{ value: savedDevice, label, isDisabled: true }, ...options];
+}
+
+export function optionalDeviceOptions(
+  globalSettings: unknown,
+  savedDevice: string,
+  { deviceKind, emptyLabel }: { deviceKind: DeviceKind; emptyLabel: string },
+): DeviceOption[] {
+  const options = deviceOptions(globalSettings, savedDevice, deviceKind);
+  return [
+    { value: "", label: emptyLabel, isDisabled: false },
+    ...options.filter(({ value }) => value !== ""),
+  ];
 }

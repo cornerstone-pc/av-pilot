@@ -35,3 +35,4 @@ A test compares the journey ids of each file with the harness.
 - [Spotify sign-in](./spotify-sign-in.md) covers the Spotify device, the sign-in, the sign-out, and the warning before the end.
 - [Play at Timestamp](./play-at-timestamp.md) covers the links, the start time, the random song, the playback device, the errors of the panel, and the marks of the key.
 - [Play or Pause](./play-pause.md) covers the three modes, the pause with nothing in playback, and the marks of the key.
+- [Stream View](./stream-view.md) covers the move scene, the camera preset, the record of the last preset, the second press, the stopped devices, and the scene list.

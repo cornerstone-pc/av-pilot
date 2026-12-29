@@ -55,10 +55,11 @@ const applicationInfo = JSON.stringify({
 export type StreamDeckHost = ReturnType<typeof startStreamDeckHost>;
 
 export function startStreamDeckHost(
-  action: ActionName,
+  firstAction: ActionName,
   { isInMultiAction = false }: { isInMultiAction?: boolean } = {},
 ) {
-  const key = { action: actionId(action), context: "key-1", device: deckId };
+  let action = firstAction;
+  let key = { action: actionId(action), context: "key-1", device: deckId };
   const placement = isInMultiAction
     ? { isInMultiAction }
     : { isInMultiAction, coordinates: { column: 0, row: 0 } };
@@ -211,7 +212,18 @@ export function startStreamDeckHost(
     mark: (): number => log.length,
     receivedSince: (mark: number): IncomingMessage[] =>
       log.slice(mark).flatMap((entry) => (entry.to === "host" ? [entry.message] : [])),
+    atMsSince: (mark: number, event: IncomingMessage["event"]): number | undefined =>
+      log.slice(mark).find((entry) => entry.to === "host" && entry.message.event === event)?.atMs,
+    action: (): ActionName => action,
     placeKey: (): void => sendKeyEvent("willAppear"),
+    replaceKey(nextAction: ActionName): void {
+      sendKeyEvent("willDisappear");
+      action = nextAction;
+      key = { action: actionId(action), context: `key-${action}`, device: deckId };
+      keySettings = {};
+      keyState = 0;
+      sendKeyEvent("willAppear");
+    },
     holdKey,
     releaseKey,
     pressKey(): void {
