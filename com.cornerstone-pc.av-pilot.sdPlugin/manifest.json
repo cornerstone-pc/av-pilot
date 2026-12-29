@@ -92,6 +92,27 @@
       ]
     },
     {
+      "Name": "Recorder",
+      "UUID": "com.cornerstone-pc.av-pilot.recorder",
+      "Icon": "imgs/actions/recorder/icon",
+      "Tooltip": "Starts, stops, or toggles the USB recorder of the X32.",
+      "PropertyInspectorPath": "ui/recorder.html",
+      "Controllers": ["Keypad"],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Name": "Idle",
+          "Image": "imgs/actions/recorder/idle",
+          "TitleAlignment": "bottom"
+        },
+        {
+          "Name": "Recording",
+          "Image": "imgs/actions/recorder/recording",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
       "Name": "Play at Timestamp",
       "UUID": "com.cornerstone-pc.av-pilot.play-at-timestamp",
       "Icon": "imgs/actions/play-at-timestamp/icon",

@@ -11,6 +11,10 @@ const channelOnQuery = osc("/ch/01/mix/on~~~");
 const channelMute = osc("/ch/01/mix/on~~~,i~~", "00000000");
 const channelUnmute = osc("/ch/01/mix/on~~~,i~~", "00000001");
 const faderQuery = osc("/ch/01/mix/fader~~~~");
+const tapeStateQuery = osc("/-stat/tape/state~~~");
+const tapeStop = osc("/-stat/tape/state~~~,i~~", "00000000");
+const tapeRecord = osc("/-stat/tape/state~~~,i~~", "00000004");
+const usbMountedQuery = osc("/-stat/usbmounted~~~");
 
 function osc(text: string, argumentHex = ""): Buffer {
   return Buffer.concat([Buffer.from(text.replaceAll("~", "\0")), Buffer.from(argumentHex, "hex")]);
@@ -142,10 +146,10 @@ describe("startX32Server", () => {
   });
 
   it("does not answer a query of an address without a value", async () => {
-    client.send(osc("/-stat/tape/state~~~"));
+    client.send(osc("/-stat/screen/screen~~~~"));
 
     expect(await ask(client, infoQuery)).toEqual(infoReply);
-    expect(server.storedArguments("/-stat/tape/state")).toBeUndefined();
+    expect(server.storedArguments("/-stat/screen/screen")).toBeUndefined();
     expect(() => server.isMuted("/ch/33/mix/on")).toThrow();
   });
 
@@ -219,6 +223,42 @@ describe("startX32Server", () => {
     }
     fifth?.send(infoQuery);
     expect(await fifth?.receive()).toEqual(infoReply);
+  });
+
+  it("starts the recorder and tells another subscriber", async () => {
+    const subscriber = await openClient();
+    await subscribe(subscriber);
+    expect(await ask(client, tapeStateQuery)).toEqual(tapeStop);
+
+    client.send(tapeRecord);
+
+    expect(await subscriber.receive()).toEqual(tapeRecord);
+    expect(await ask(client, tapeStateQuery)).toEqual(tapeRecord);
+    expect(server.tapeState()).toBe(4);
+  });
+
+  it("ignores a recorder state out of range", async () => {
+    client.send(osc("/-stat/tape/state~~~,i~~", "00000007"));
+
+    expect(await ask(client, tapeStateQuery)).toEqual(tapeStop);
+  });
+
+  it("keeps the state of a stuck recorder until the reset", async () => {
+    server.setRecorderConditions({ isRecorderStuck: true });
+    client.send(tapeRecord);
+    expect(await ask(client, tapeStateQuery)).toEqual(tapeStop);
+
+    server.reset();
+    client.send(tapeRecord);
+    expect(await ask(client, tapeStateQuery)).toEqual(tapeRecord);
+  });
+
+  it("reports a USB stick until a test removes it", async () => {
+    expect(await ask(client, usbMountedQuery)).toEqual(osc("/-stat/usbmounted~~~,i~~", "00000001"));
+
+    server.setRecorderConditions({ isUsbMounted: false });
+
+    expect(await ask(client, usbMountedQuery)).toEqual(osc("/-stat/usbmounted~~~,i~~", "00000000"));
   });
 
   it("clears the state and the records on reset", async () => {

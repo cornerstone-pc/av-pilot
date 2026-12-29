@@ -6,6 +6,7 @@ import { muteGroupJourneys } from "./mute-group";
 import { playAtTimestampJourneys } from "./play-at-timestamp";
 import { playPauseJourneys } from "./play-pause";
 import { rawOscJourneys } from "./raw-osc";
+import { recorderJourneys } from "./recorder";
 import { spotifySignInJourneys } from "./spotify-sign-in";
 
 export const features = [
@@ -13,6 +14,7 @@ export const features = [
   { name: "mute-channel", journeys: muteChannelJourneys },
   { name: "fade-fader", journeys: fadeFaderJourneys },
   { name: "raw-osc", journeys: rawOscJourneys },
+  { name: "recorder", journeys: recorderJourneys },
   { name: "device-form", journeys: deviceFormJourneys },
   { name: "camera-presets", journeys: cameraPresetJourneys },
   { name: "spotify-sign-in", journeys: spotifySignInJourneys },

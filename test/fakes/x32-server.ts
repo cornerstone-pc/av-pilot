@@ -13,6 +13,8 @@ type FaderWrite = { address: string; level: number; receivedAtMs: number };
 
 type Subscriber = { client: RemoteInfo; expiresAtMs: number };
 
+type RecorderConditions = { isUsbMounted?: boolean; isRecorderStuck?: boolean };
+
 type X32ServerOptions = {
   port?: number;
   now?: () => number;
@@ -39,6 +41,9 @@ const levelParents = [...strips, ...numbered("/dca", 8, 1)];
 const onAddresses = new Set(levelParents.map((parent) => `${parent}/on`));
 const faderAddresses = new Set(levelParents.map((parent) => `${parent}/fader`));
 const muteGroupAddresses = new Set(numbered("/config/mute", 6, 1));
+const tapeStateAddress = "/-stat/tape/state";
+const usbMountedAddress = "/-stat/usbmounted";
+const lastTapeState = 6;
 
 function numbered(prefix: string, count: number, digits: number): string[] {
   return Array.from(
@@ -145,6 +150,9 @@ function createParameters(): Map<string, OscArgument[]> {
   for (const address of muteGroupAddresses) {
     parameters.set(address, [{ type: "i", value: 0 }]);
   }
+  parameters.set(tapeStateAddress, [{ type: "i", value: 0 }]);
+  parameters.set("/-stat/tape/etime", [{ type: "i", value: 0 }]);
+  parameters.set(usbMountedAddress, [{ type: "i", value: 1 }]);
   return parameters;
 }
 
@@ -162,14 +170,22 @@ function parseFader({ type, value }: OscArgument): OscArgument[] | null {
   return [{ type, value: Math.fround(level) }];
 }
 
+function parseTapeState({ type, value }: OscArgument): OscArgument[] | null {
+  return type === "i" && value >= 0 && value <= lastTapeState ? [{ type, value }] : null;
+}
+
 function parseParameter(address: string, args: OscArgument[]): OscArgument[] | null {
   const isSwitch = onAddresses.has(address) || muteGroupAddresses.has(address);
-  if (!isSwitch && !faderAddresses.has(address)) {
+  const isTapeState = address === tapeStateAddress;
+  if (!isSwitch && !isTapeState && !faderAddresses.has(address)) {
     return args;
   }
   const [argument, ...extraArguments] = args;
   if (argument === undefined || extraArguments.length > 0) {
     return null;
+  }
+  if (isTapeState) {
+    return parseTapeState(argument);
   }
   return isSwitch ? parseSwitch(argument) : parseFader(argument);
 }
@@ -188,6 +204,7 @@ export async function startX32Server({
   let packets: ReceivedPacket[] = [];
   let faderWrites: FaderWrite[] = [];
   let subscribers: Subscriber[] = [];
+  let isRecorderStuck = false;
 
   function send(client: RemoteInfo, address: string, args: OscArgument[]): void {
     socket.send(encodeMessage(address, args), client.port, client.address);
@@ -219,7 +236,7 @@ export async function startX32Server({
     receivedAtMs: number,
   ): void {
     const stored = parseParameter(address, args);
-    if (stored === null) {
+    if (stored === null || (address === tapeStateAddress && isRecorderStuck)) {
       return;
     }
     if (faderAddresses.has(address)) {
@@ -321,11 +338,19 @@ export async function startX32Server({
     isMuted: (onAddress: string): boolean => readKnown(onAddresses, onAddress) === 0,
     isMuteGroupActive: (address: string): boolean => readKnown(muteGroupAddresses, address) === 1,
     faderLevel: (address: string): number => readKnown(faderAddresses, address),
+    tapeState: (): number => readNumber(parameters.get(tapeStateAddress), tapeStateAddress),
+    setRecorderConditions(changes: RecorderConditions): void {
+      if (changes.isUsbMounted !== undefined) {
+        parameters.set(usbMountedAddress, [{ type: "i", value: changes.isUsbMounted ? 1 : 0 }]);
+      }
+      isRecorderStuck = changes.isRecorderStuck ?? isRecorderStuck;
+    },
     reset(): void {
       parameters = createParameters();
       packets = [];
       faderWrites = [];
       subscribers = [];
+      isRecorderStuck = false;
     },
     async stop(): Promise<void> {
       const closed = once(socket, "close");
