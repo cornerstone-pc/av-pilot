@@ -46,6 +46,14 @@ describe("the client with the camera fake", () => {
     expect(camera.state().presets).toEqual(new Map([[5, { pan: -0x0990, tilt: 0x0510, zoom: 0 }]]));
   });
 
+  it("tests the connection with an inquiry only", async () => {
+    expect(await connectClient().testConnection()).toEqual({ ok: true });
+
+    expect(camera.log()).toMatchObject([
+      { raw: bytes("81 09 04 00 FF"), command: { kind: "power-inquiry" } },
+    ]);
+  });
+
   it.each([0, 89])("accepts preset %d at the end of the range", async (preset) => {
     expect(await connectClient().recallPreset(preset)).toEqual({ ok: true });
     expect(camera.state().lastPreset).toBe(preset);
@@ -146,6 +154,19 @@ describe("the client with a scripted server", () => {
       ok: false,
       error: { kind: "connection-failed", reason: "closed before a reply" },
     });
+  });
+
+  it.each([
+    ["an error of the camera", "90 60 02 FF", { ok: true }],
+    [
+      "a reply that is not VISCA",
+      "FF",
+      { ok: false, error: { kind: "unexpected-reply", hex: "ff" } },
+    ],
+  ] as const)("tests the connection with %s", async (_case, reply, result) => {
+    const port = await startServer((connection) => connection.write(bytes(reply)));
+
+    expect(await createPtzOpticsClient({ host, port }).testConnection()).toEqual(result);
   });
 
   it.each([90, -1, 1.5, Number.NaN])("opens no socket for preset %p", async (preset) => {

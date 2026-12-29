@@ -8,7 +8,9 @@ import { PlayPauseAction } from "./actions/play-pause";
 import { RawOscAction } from "./actions/raw-osc";
 import { RecorderAction } from "./actions/recorder";
 import { createX32Clients } from "./actions/x32-clients";
-import { parseDeviceProfiles } from "./config/devices";
+import { testConnection } from "./config/connection-test";
+import { testConnectionRequestSchema, type TestConnectionRequest } from "./config/device-messages";
+import { parseDeviceProfiles, type DeviceProfile } from "./config/devices";
 import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
 import { createSpotifyClients } from "./config/spotify-clients";
@@ -25,6 +27,7 @@ import { readPlaylistSongs } from "./config/spotify-playlist-songs";
 import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
+import { createPtzOpticsClient } from "./devices/ptzoptics";
 import { createSpotifyClient } from "./devices/spotify";
 import { createX32Client } from "./devices/x32";
 
@@ -73,6 +76,8 @@ const playPauseAction = new PlayPauseAction(
   () => void spotifySignIn.publishStatus().catch(logPanelFailure),
 );
 
+let deviceProfiles: DeviceProfile[] = [];
+
 function logPanelFailure(error: unknown): void {
   spotifyLogger.error("Panel request failed", error);
 }
@@ -81,6 +86,7 @@ function applyDeviceProfiles(globalSettings: unknown): void {
   const result = parseDeviceProfiles(globalSettings);
   if (result.ok) {
     logger.info("Device profiles loaded", { count: result.profiles.length });
+    deviceProfiles = result.profiles;
     const mixers = result.profiles.filter((profile) => profile.kind === "x32");
     x32Clients.setProfiles(mixers);
     void muteGroupAction.readConsoles();
@@ -109,6 +115,16 @@ async function savePanelDevices(payload: unknown): Promise<void> {
   await spotifySignIn.publishStatus();
 }
 
+async function sendConnectionTest(request: TestConnectionRequest): Promise<void> {
+  await streamDeck.ui.sendToPropertyInspector(
+    await testConnection(request, {
+      profiles: deviceProfiles,
+      x32Clients,
+      openCamera: createPtzOpticsClient,
+    }),
+  );
+}
+
 async function sendPlaybackDevices(request: PlaybackDevicesRequest): Promise<void> {
   await streamDeck.ui.sendToPropertyInspector(
     await readPlaybackDevices(request, {
@@ -131,12 +147,17 @@ streamDeck.ui.onSendToPlugin(({ payload }) => {
   const request = spotifyRequestSchema.safeParse(payload);
   const devicesRequest = playbackDevicesRequestSchema.safeParse(payload);
   const songsRequest = playlistSongsRequestSchema.safeParse(payload);
+  const connectionRequest = testConnectionRequestSchema.safeParse(payload);
   if (request.success) {
     void spotifySignIn.answer(request.data).catch(logPanelFailure);
   } else if (devicesRequest.success) {
     void sendPlaybackDevices(devicesRequest.data).catch(logPanelFailure);
   } else if (songsRequest.success) {
     void sendPlaylistSongs(songsRequest.data).catch(logPanelFailure);
+  } else if (connectionRequest.success) {
+    void sendConnectionTest(connectionRequest.data).catch((error: unknown) =>
+      logger.error("Connection test failed", error),
+    );
   } else {
     void savePanelDevices(payload).catch((error: unknown) =>
       logger.error("Device profiles not saved", error),

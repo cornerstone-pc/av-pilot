@@ -8,7 +8,7 @@ type OpenCameraClient = (address: { host: string; port: number }) => CameraClien
 export type KeyPort = { showOk: () => void; showAlert: () => void };
 
 type CameraClient = ReturnType<typeof createPtzOpticsClient>;
-type PresetCommand = keyof CameraClient;
+type PresetCommand = "recallPreset" | "savePreset";
 type CommandResult = Awaited<ReturnType<CameraClient[PresetCommand]>>;
 
 type PresetError =

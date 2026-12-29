@@ -8,6 +8,8 @@ import { addX32, configureKey, countSince, pressToAlert, pressToState, x32Name }
 
 const renamedX32 = "Booth X32";
 const cameraName = "Camera 1";
+const powerInquiry = "81090400ff";
+const deadPort = 1;
 
 function x32Profile(name: string, port: number) {
   return { kind: "x32", name, host: loopbackHost, port };
@@ -21,6 +23,14 @@ async function saveRejected(deck: StreamDeckHost, panel: Panel, error: RegExp): 
   assert.match(message, error);
   assert.equal(countSince(deck, mark, "setGlobalSettings"), 0, "The plugin saved the device");
   return `the form shows "${message}", and the plugin saved nothing`;
+}
+
+async function testToStatus(panel: Panel, name: string, status: string): Promise<string> {
+  await waitUntil(`the line of ${name} shows "${status}"`, async () =>
+    (await panel.connectionStatus(name)).startsWith(status),
+  );
+  assert.equal(await panel.isTestDisabled(name), false, "The button stays disabled");
+  return `the line shows "${await panel.connectionStatus(name)}"`;
 }
 
 export const deviceFormJourneys: Journey[] = [
@@ -165,6 +175,57 @@ export const deviceFormJourneys: Journey[] = [
         const proof = await pressToAlert(deck);
         assert.equal(x32.packetCount(), firstPacket, "The X32 got a packet");
         return `${proof}, and no packet at the X32`;
+      });
+    },
+  },
+  {
+    id: "test-connection",
+    action: "mute-group",
+    async run({ step, startX32, startCamera, openPanel }) {
+      const x32 = await startX32();
+      const camera = await startCamera();
+      const panel = await openPanel();
+      const deadX32 = "Dead X32";
+      await step("Add an X32, a camera, and an X32 at a dead port", async () => {
+        await addX32(panel, x32Name, x32.port);
+        await panel.fillDevice({
+          type: "PTZOptics camera",
+          name: cameraName,
+          host: loopbackHost,
+          port: camera.port,
+        });
+        await panel.save();
+        await waitUntil(
+          "the list shows the camera",
+          async () => (await panel.listedDevices()).length === 2,
+        );
+        await addX32(panel, deadX32, deadPort);
+        return "the list shows the three devices";
+      });
+      await step("Test the connection of the X32", async () => {
+        const firstPacket = x32.packetCount();
+        await panel.testConnection(x32Name);
+        const status = `Connected to ${loopbackHost} port ${x32.port}: X32.`;
+        const proof = await testToStatus(panel, x32Name, status);
+        assert.deepEqual(x32.writesSince(firstPacket), [], "The X32 got a write");
+        return `${proof}, and the X32 got no write`;
+      });
+      await step("Test the connection of the camera", async () => {
+        await panel.testConnection(cameraName);
+        const status = `Connected to ${loopbackHost} port ${camera.port}.`;
+        const proof = await testToStatus(panel, cameraName, status);
+        assert.deepEqual(camera.packets(), [powerInquiry], "The packets at the camera differ");
+        return `${proof}, and the camera got only the inquiry ${powerInquiry}`;
+      });
+      await step("Test the connection of the X32 at the dead port", async () => {
+        await panel.testConnection(deadX32);
+        assert.equal(await panel.connectionStatus(deadX32), "Testing…");
+        assert.equal(await panel.isTestDisabled(deadX32), true, "The button stays enabled");
+        const status = `No answer from ${loopbackHost} port ${deadPort}. `;
+        const proof = await testToStatus(panel, deadX32, status);
+        assert.match(await panel.connectionStatus(x32Name), /^Connected to /);
+        await panel.screenshot("test-connection");
+        return `the line shows "Testing…" with the button disabled, then ${proof}`;
       });
     },
   },

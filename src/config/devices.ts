@@ -9,7 +9,7 @@ const deviceProfileSchema = z.discriminatedUnion("kind", [
   spotifyProfileSchema,
 ]);
 
-type DeviceProfile = z.infer<typeof deviceProfileSchema>;
+export type DeviceProfile = z.infer<typeof deviceProfileSchema>;
 
 const globalSettingsSchema = z.object({
   devices: z
