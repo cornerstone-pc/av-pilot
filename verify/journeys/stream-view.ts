@@ -203,7 +203,7 @@ export const streamViewJourneys: Journey[] = [
       const { deck, step } = stage;
       const { panel: recallPanel, ...fakes } = await openPanelWithDevices(stage);
       const { obs, camera } = fakes;
-      await step("Press a Recall Preset key with preset 3", async () => {
+      await step("Press a Camera: Go to Preset key with preset 3", async () => {
         await recallPanel.pick("Device", cameraName);
         const settingsMark = deck.mark();
         await recallPanel.typePreset("3");
@@ -215,7 +215,7 @@ export const streamViewJourneys: Journey[] = [
         deck.pressKey();
         await waitForMark(deck, mark, "showOk");
         assert.deepEqual(camera.packets(), [recallPacket(3)], "The packets differ");
-        assert.deepEqual(shownScenes(obs), [], "Recall Preset changed the scene");
+        assert.deepEqual(shownScenes(obs), [], "Camera: Go to Preset changed the scene");
         return `packet ${recallPacket(3)}, showOk`;
       });
       await recallPanel.close();

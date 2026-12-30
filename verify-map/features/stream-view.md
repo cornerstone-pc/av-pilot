@@ -7,7 +7,7 @@ A key sets the OBS scene and the camera shot in one step. When the camera must m
 - `move` shows the cover scene, moves the camera, waits the cover time, and shows the scene.
 - `same-preset` shows only the scene on a second press, and sends nothing to the camera.
 - `no-preset` shows only the scene for a key with no camera.
-- `after-recall-preset` shows only the scene when a `Recall Preset` key moved the camera to the preset before.
+- `after-recall-preset` shows only the scene when a `Camera: Go to Preset` key moved the camera to the preset before.
 - `latest-press-wins` drops the rest of an earlier press for the same OBS.
 - `double-press` keeps the first move for a second press with the same preset inside the cover time.
 - `obs-stopped` moves the camera and shows an alert when OBS is off.
@@ -31,7 +31,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- stream-
 - **Move.** Pick the scene `preach`, the camera, preset 3, the cover scene `black`, and 1 second. Press the key. Run `bun run verify -- stream-view/move`. OBS shows `black`, then the camera gets `8101043f0203ff`, then OBS shows `preach` about 1 second later. The host gets `showOk` after that.
 - **Same preset.** Press the key of `move` a second time. Run `bun run verify -- stream-view/same-preset`. OBS shows only `preach`. The camera gets no packet.
 - **No preset.** Pick the scene `outro` and leave `Camera` on `No camera`. Run `bun run verify -- stream-view/no-preset`. OBS shows only `outro`, and the camera gets no packet.
-- **After Recall Preset.** Press a `Recall Preset` key with preset 3. Replace the key with a `Stream View` key with preset 3, and press it. Run `bun run verify -- stream-view/after-recall-preset`. The plugin process stays the same. OBS shows only `preach`, and the camera gets no second packet.
+- **After Camera: Go to Preset.** Press a `Camera: Go to Preset` key with preset 3. Replace the key with a `Stream View` key with preset 3, and press it. Run `bun run verify -- stream-view/after-recall-preset`. The plugin process stays the same. OBS shows only `preach`, and the camera gets no second packet.
 - **Latest press wins.** Press the key with preset 1 and a cover time of 3 seconds. Inside that time, change the key to preset 3 and the scene `preach`, and press it. Run `bun run verify -- stream-view/latest-press-wins`. The last scene is `preach`. The scene `praise` of the first press never shows, and the host gets one `showOk`.
 - **Double press.** Press the key of `move` two times, 300 ms apart. Run `bun run verify -- stream-view/double-press`. OBS shows `black` one time, and the camera gets one packet. OBS shows `preach` about 1 second after the first press. The host gets one `showOk`.
 - **OBS stopped.** Stop OBS, then press the key. Run `bun run verify -- stream-view/obs-stopped`. The camera gets `8101043f0203ff` in less than 1 second. The host gets `showAlert`, and the log shows `connection-failed`.
@@ -43,9 +43,9 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- stream-
 
 - The plugin does not see a camera move by hand or by the remote control. The next press with the recorded preset does not move the camera.
 - The record of the last preset is only in memory. The first press after a restart of the plugin uses the cover scene.
-- `Recall Preset`, `Save Preset`, and `Stream View` share the record. A failed camera command, or a change of the host or the port of the camera, clears it.
+- `Camera: Go to Preset`, `Camera: Save Preset`, and `Stream View` share the record. A failed camera command, or a change of the host or the port of the camera, clears it.
 - A Multi Action does not wait for this action. The later steps run while the cover scene shows.
-- A press with the same camera and preset inside the cover time waits for the rest of that time. A `Recall Preset` key gives no cover time, so a press of `Stream View` right after it shows the scene at once.
+- A press with the same camera and preset inside the cover time waits for the rest of that time. A `Camera: Go to Preset` key gives no cover time, so a press of `Stream View` right after it shows the scene at once.
 - The plugin waits for the cover scene 300 ms at most before it moves the camera. An OBS that never answers delays the alert, not the camera.
 - When OBS shows the cover scene and then refuses the scene, the stream stays on the cover scene and the key shows the alert. This occurs after someone renames a scene in OBS.
 - The panel saves the key only when `OBS`, `Scene`, and each typed field are valid. A camera needs a preset.
