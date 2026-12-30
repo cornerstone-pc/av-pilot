@@ -18,7 +18,20 @@ test("the manifest names a category icon that has both image sizes", () => {
 });
 
 test.each([
-  ["Mute Channel", "mute-channel", 3],
+  ["mute-group", "Group Mute"],
+  ["mute-channel", "Channel Mute"],
+  ["recall-preset", "Camera: Go to Preset"],
+  ["save-preset", "Camera: Save Preset"],
+])("the action %s has the name %s", (id, name) => {
+  const { Actions } = z
+    .object({ Actions: z.array(z.object({ UUID: z.string(), Name: z.string() })) })
+    .parse(JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8")));
+
+  expect(Actions.find(({ UUID }) => UUID === `com.cornerstone-pc.av-pilot.${id}`)?.Name).toBe(name);
+});
+
+test.each([
+  ["Channel Mute", "mute-channel", 3],
   ["Fade Fader", "fade-fader", 2],
   ["Raw OSC", "raw-osc", 2],
   ["Play at Timestamp", "play-at-timestamp", 2],

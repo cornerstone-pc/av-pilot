@@ -25,8 +25,8 @@ A test compares the journey ids of each file with the harness.
 
 ## Features
 
-- [Set Mute Group](./mute-group.md) covers the three modes, the live state, and the alerts of the key.
-- [Mute Channel](./mute-channel.md) covers the strip, the three modes, the live state, and the alerts of the key.
+- [Group Mute](./mute-group.md) covers the three modes, the live state, and the alerts of the key.
+- [Channel Mute](./mute-channel.md) covers the strip, the three modes, the live state, and the alerts of the key.
 - [Fade Fader](./fade-fader.md) covers the strip, the level, the duration, the second fade, and the marks of the key.
 - [Raw OSC](./raw-osc.md) covers the address, the arguments, the errors of the panel, and the marks of the key.
 - [Recorder](./recorder.md) covers the three modes, the live state, the elapsed time, and the alerts of the key.

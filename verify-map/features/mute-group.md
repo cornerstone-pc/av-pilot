@@ -1,4 +1,4 @@
-# Set Mute Group
+# Group Mute
 
 A key mutes, unmutes, or toggles one mute group of the X32. The key shows the live state of the group, and an alert when the X32 does not answer.
 
@@ -15,7 +15,7 @@ A key mutes, unmutes, or toggles one mute group of the X32. The key shows the li
 
 ## How to get to it (user POV)
 
-- Drag the action `Set Mute Group` to a key. The panel of the key opens.
+- Drag the action `Group Mute` to a key. The panel of the key opens.
 - Add the X32 in the Devices part of the panel. Then pick `Device`, `Group`, and `Mode`.
 - Press the key on the Stream Deck.
 
@@ -40,7 +40,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mute-gr
 
 ### Unverified until a test in the real Stream Deck app
 
-- The app starts the plugin with its own Node.js 24, and shows the action `Set Mute Group` in the list.
+- The app starts the plugin with its own Node.js 24, and shows the action `Group Mute` in the list.
 - The key shows the Live icon, the Muted icon, and the alert icon on the hardware.
 - The app keeps the settings of the key and the devices after a restart.
 

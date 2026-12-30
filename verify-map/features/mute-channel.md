@@ -1,4 +1,4 @@
-# Mute Channel
+# Channel Mute
 
 A key mutes, unmutes, or toggles one strip of the X32: a channel, an aux input, a bus, or Main LR. The key shows the live state of the strip, and an alert when the X32 does not answer.
 
@@ -15,7 +15,7 @@ A key mutes, unmutes, or toggles one strip of the X32: a channel, an aux input, 
 
 ## How to get to it (user POV)
 
-- Drag the action `Mute Channel` to a key. The panel of the key opens.
+- Drag the action `Channel Mute` to a key. The panel of the key opens.
 - Add the X32 in the Devices part of the panel. Then pick `Device`, `Strip`, and `Mode`.
 - Press the key on the Stream Deck.
 
@@ -42,7 +42,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mute-ch
 
 ### Unverified until a test in the real Stream Deck app
 
-- The app shows the action `Mute Channel` in the list, with its icon.
+- The app shows the action `Channel Mute` in the list, with its icon.
 - The key shows the Live icon, the Muted icon, and the alert icon on the hardware.
 
 ### Unverified until a church-booth smoke test

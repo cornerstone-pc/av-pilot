@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40">
+  <rect width="40" height="40" fill="#FFFFFF"/>
+  <path d="M24.5 0H40v20.5H24.5z" fill="#000000"/>
+  </mask>
+  <path fill-rule="evenodd" mask="url(#cut)" d="M9.5 15h9a8.5 8.5 0 0 1 0 17H18v3h4a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4v-3h-.5a8.5 8.5 0 0 1 0-17zm4.5 4a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z" fill="#FFFFFF"/>
+  <path d="M27.5 2h10v15.5l-5-4-5 4z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round"/>
+</svg>

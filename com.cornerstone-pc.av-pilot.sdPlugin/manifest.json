@@ -28,7 +28,7 @@
   ],
   "Actions": [
     {
-      "Name": "Set Mute Group",
+      "Name": "Group Mute",
       "UUID": "com.cornerstone-pc.av-pilot.mute-group",
       "Icon": "imgs/actions/mute-group/icon",
       "Tooltip": "Mutes, unmutes, or toggles a mute group of the X32.",
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "Name": "Mute Channel",
+      "Name": "Channel Mute",
       "UUID": "com.cornerstone-pc.av-pilot.mute-channel",
       "Icon": "imgs/actions/mute-channel/icon",
       "Tooltip": "Mutes, unmutes, or toggles a channel, an aux input, a bus, or Main LR of the X32.",
@@ -139,7 +139,7 @@
       ]
     },
     {
-      "Name": "Recall Preset",
+      "Name": "Camera: Go to Preset",
       "UUID": "com.cornerstone-pc.av-pilot.recall-preset",
       "Icon": "imgs/actions/recall-preset/icon",
       "Tooltip": "Moves a PTZOptics camera to a saved preset.",
@@ -152,7 +152,7 @@
       ]
     },
     {
-      "Name": "Save Preset",
+      "Name": "Camera: Save Preset",
       "UUID": "com.cornerstone-pc.av-pilot.save-preset",
       "Icon": "imgs/actions/save-preset/icon",
       "Tooltip": "Hold the key for one second to save the camera position as a preset.",

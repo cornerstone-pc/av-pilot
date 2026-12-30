@@ -17,7 +17,7 @@ The Devices part of the settings panel adds, edits, and removes the X32 mixer, t
 
 ## How to get to it (user POV)
 
-- Select a key with the action `Set Mute Group`. The Devices part is at the end of the panel.
+- Select a key with the action `Group Mute`. The Devices part is at the end of the panel.
 - Fill the form `Add a device` and choose `Save`.
 - Choose `Edit` or `Remove` next to a device in the list.
 - Choose `Test connection` next to a mixer, a camera, or an OBS device in the list.
