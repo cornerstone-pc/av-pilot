@@ -31,7 +31,7 @@ type KeyField =
   | "OBS"
   | "Scene"
   | "Camera"
-  | "Move scene";
+  | "Cover scene";
 
 type FadeField = "Level (dB)" | "Duration (s)";
 
@@ -77,7 +77,7 @@ export async function openPanel({
   const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
   const fadeField = (field: FadeField) =>
     page.getByRole("spinbutton", { name: field, exact: true });
-  const moveTimeField = page.getByRole("spinbutton", { name: "Move time (s)", exact: true });
+  const coverTimeField = page.getByRole("spinbutton", { name: "Cover time (s)", exact: true });
   const addressField = page.getByRole("textbox", { name: "Address", exact: true });
   const argumentType = (number: number) =>
     page.getByRole("combobox", { name: `Argument ${number} type`, exact: true });
@@ -106,12 +106,12 @@ export async function openPanel({
       await presetField.press("Tab");
     },
     presetError: (): Promise<string> => page.locator("#preset-error").innerText(),
-    moveTime: (): Promise<string> => moveTimeField.inputValue(),
-    async typeMoveTime(text: string): Promise<void> {
-      await moveTimeField.fill(text);
-      await moveTimeField.press("Tab");
+    coverTime: (): Promise<string> => coverTimeField.inputValue(),
+    async typeCoverTime(text: string): Promise<void> {
+      await coverTimeField.fill(text);
+      await coverTimeField.press("Tab");
     },
-    moveTimeError: (): Promise<string> => page.locator("#move-seconds-error").innerText(),
+    coverTimeError: (): Promise<string> => page.locator("#cover-seconds-error").innerText(),
     obsError: (): Promise<string> => page.locator("#obs-error").innerText(),
     fadeValue: (field: FadeField): Promise<string> => fadeField(field).inputValue(),
     async typeFadeValue(field: FadeField, text: string): Promise<void> {

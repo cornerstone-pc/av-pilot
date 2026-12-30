@@ -22,9 +22,9 @@ export function requiredSceneOptions(
     : options;
 }
 
-export function moveSceneOptions(scenes: string[] | undefined, savedScene: string): SceneOption[] {
+export function coverSceneOptions(scenes: string[] | undefined, savedScene: string): SceneOption[] {
   return [
-    { value: "", label: "No move scene", isDisabled: false },
+    { value: "", label: "No cover scene", isDisabled: false },
     ...sceneOptions(scenes, savedScene),
   ];
 }

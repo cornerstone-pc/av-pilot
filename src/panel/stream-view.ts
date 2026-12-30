@@ -3,9 +3,9 @@ import { saveDevicesReplySchema } from "../config/device-messages";
 import { obsScenesMessageSchema, type ObsScenesRequest } from "../config/obs-messages";
 import { find } from "./find-element";
 import { connectKeyPanel } from "./key-panel";
-import { parseMoveSeconds } from "./move-seconds-field";
+import { parseCoverSeconds } from "./cover-seconds-field";
 import { parsePreset } from "./preset-field";
-import { moveSceneOptions, requiredSceneOptions } from "./scene-options";
+import { coverSceneOptions, requiredSceneOptions } from "./scene-options";
 import { showOptions } from "./show-options";
 import { pluginMessageSchema } from "./stream-deck-messages";
 
@@ -16,13 +16,13 @@ const sceneErrorLine = find(document, "#scene-error", HTMLElement);
 const cameraSelect = find(document, "#camera", HTMLSelectElement);
 const presetInput = find(document, "#preset", HTMLInputElement);
 const presetErrorLine = find(document, "#preset-error", HTMLElement);
-const moveSceneSelect = find(document, "#move-scene", HTMLSelectElement);
-const moveSecondsInput = find(document, "#move-seconds", HTMLInputElement);
-const moveSecondsErrorLine = find(document, "#move-seconds-error", HTMLElement);
+const coverSceneSelect = find(document, "#cover-scene", HTMLSelectElement);
+const coverSecondsInput = find(document, "#cover-seconds", HTMLInputElement);
+const coverSecondsErrorLine = find(document, "#cover-seconds-error", HTMLElement);
 
-function showScenes(scenes: string[] | undefined, scene: string, moveScene: string): void {
+function showScenes(scenes: string[] | undefined, scene: string, coverScene: string): void {
   showOptions(sceneSelect, requiredSceneOptions(scenes, scene), scene);
-  showOptions(moveSceneSelect, moveSceneOptions(scenes, moveScene), moveScene);
+  showOptions(coverSceneSelect, coverSceneOptions(scenes, coverScene), coverScene);
 }
 
 showScenes(undefined, "", "");
@@ -38,7 +38,7 @@ connectKeyPanel({
       return saved.ok ? (saved.settings.camera ?? "") : "";
     },
   },
-  fields: [sceneSelect, presetInput, moveSceneSelect, moveSecondsInput],
+  fields: [sceneSelect, presetInput, coverSceneSelect, coverSecondsInput],
   connectFields(socket, sender) {
     function requestScenes(): void {
       if (obsSelect.value === "") {
@@ -50,7 +50,7 @@ connectKeyPanel({
 
     obsSelect.addEventListener("change", () => {
       obsErrorLine.textContent = "";
-      showScenes(undefined, sceneSelect.value, moveSceneSelect.value);
+      showScenes(undefined, sceneSelect.value, coverSceneSelect.value);
       requestScenes();
     });
     socket.addEventListener("open", requestScenes);
@@ -68,7 +68,7 @@ connectKeyPanel({
       if (reply.success && reply.data.device === obsSelect.value) {
         obsErrorLine.textContent = reply.data.ok ? "" : reply.data.message;
         const scenes = reply.data.ok ? reply.data.scenes : undefined;
-        showScenes(scenes, sceneSelect.value, moveSceneSelect.value);
+        showScenes(scenes, sceneSelect.value, coverSceneSelect.value);
       }
     });
   },
@@ -77,35 +77,35 @@ connectKeyPanel({
     if (!saved.ok) {
       return "";
     }
-    const { device, scene, camera, preset, moveScene = "", moveSeconds } = saved.settings;
-    showScenes(undefined, scene, moveScene);
+    const { device, scene, camera, preset, coverScene = "", coverSeconds } = saved.settings;
+    showScenes(undefined, scene, coverScene);
     presetInput.disabled = camera === undefined;
     presetInput.value = preset === undefined ? "" : String(preset);
-    moveSecondsInput.value = String(moveSeconds);
+    coverSecondsInput.value = String(coverSeconds);
     return device;
   },
   readSettings(device) {
     const scene = sceneSelect.value;
     const hasCamera = cameraSelect.value !== "";
     const preset = hasCamera ? parsePreset(presetInput.value) : undefined;
-    const moveSeconds = parseMoveSeconds(moveSecondsInput.value);
+    const coverSeconds = parseCoverSeconds(coverSecondsInput.value);
     const isPresetMissing = hasCamera && preset === undefined;
     presetInput.disabled = !hasCamera;
     sceneErrorLine.textContent = scene === "" ? "Pick a scene." : "";
     presetErrorLine.textContent = isPresetMissing
       ? "Type a whole number from 0 to 89 for the preset."
       : "";
-    moveSecondsErrorLine.textContent =
-      moveSeconds === undefined ? "Type a move time from 0 to 10 seconds." : "";
-    return device === "" || scene === "" || isPresetMissing || moveSeconds === undefined
+    coverSecondsErrorLine.textContent =
+      coverSeconds === undefined ? "Type a cover time from 0 to 10 seconds." : "";
+    return device === "" || scene === "" || isPresetMissing || coverSeconds === undefined
       ? undefined
       : {
           device,
           scene,
           camera: cameraSelect.value || undefined,
           preset,
-          moveScene: moveSceneSelect.value || undefined,
-          moveSeconds,
+          coverScene: coverSceneSelect.value || undefined,
+          coverSeconds,
         };
   },
 });

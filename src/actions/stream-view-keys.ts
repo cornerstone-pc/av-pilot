@@ -18,7 +18,7 @@ type StepError = SendError | Extract<SceneResult, { ok: false }>["error"];
 
 export type StreamViewFailure =
   | { step: "settings"; error: InvalidSettings }
-  | { step: "move-scene" | "preset" | "scene"; error: StepError; settings: StreamViewSettings };
+  | { step: "cover-scene" | "preset" | "scene"; error: StepError; settings: StreamViewSettings };
 
 type CameraMove = {
   preset: number;
@@ -31,14 +31,14 @@ type StreamViewOptions = {
   cameras: Pick<CameraClients, "send" | "lastPreset">;
   openObs: (address: { host: string; port: number; password: string }) => SceneClient;
   reportFailure: (failure: StreamViewFailure) => void;
-  moveSceneLimitMs?: number;
+  coverSceneLimitMs?: number;
 };
 
 export function createStreamViewKeys({
   cameras,
   openObs,
   reportFailure,
-  moveSceneLimitMs = 300,
+  coverSceneLimitMs = 300,
 }: StreamViewOptions) {
   let profiles: ObsProfile[] = [];
   const latestPresses = new Map<string, symbol>();
@@ -77,7 +77,7 @@ export function createStreamViewKeys({
   }
 
   async function run(port: KeyPort, settings: StreamViewSettings): Promise<void> {
-    const { device, scene, camera, preset, moveScene, moveSeconds } = settings;
+    const { device, scene, camera, preset, coverScene, coverSeconds } = settings;
     const press = Symbol(device);
     const enqueueScene = sceneQueueOf(device);
     const steps: Promise<boolean>[] = [];
@@ -88,7 +88,7 @@ export function createStreamViewKeys({
     }
 
     async function check(
-      step: "move-scene" | "preset" | "scene",
+      step: "cover-scene" | "preset" | "scene",
       command: Promise<SceneResult | { ok: false; error: SendError }>,
     ): Promise<boolean> {
       const result = await command;
@@ -98,7 +98,7 @@ export function createStreamViewKeys({
       return result.ok;
     }
 
-    function showScene(step: "move-scene" | "scene", sceneName: string): Promise<boolean> {
+    function showScene(step: "cover-scene" | "scene", sceneName: string): Promise<boolean> {
       return check(
         step,
         enqueueScene(async () => (isLatest() ? await sendScene(device, sceneName) : { ok: true })),
@@ -115,17 +115,17 @@ export function createStreamViewKeys({
       preset !== undefined &&
       cameras.lastPreset(camera) !== preset
     ) {
-      if (moveScene !== undefined) {
-        const moveSceneShown = showScene("move-scene", moveScene);
-        steps.push(moveSceneShown);
-        await Promise.race([moveSceneShown, delay(moveSceneLimitMs)]);
+      if (coverScene !== undefined) {
+        const coverSceneShown = showScene("cover-scene", coverScene);
+        steps.push(coverSceneShown);
+        await Promise.race([coverSceneShown, delay(coverSceneLimitMs)]);
       }
       if (isLatest()) {
-        const moveMs = moveScene === undefined ? 0 : moveSeconds * 1000;
+        const coverMs = coverScene === undefined ? 0 : coverSeconds * 1000;
         const recall = check("preset", cameras.send("recallPreset", { device: camera, preset }));
-        startMove(camera, { preset, endsAtMs: performance.now() + moveMs, recall });
+        startMove(camera, { preset, endsAtMs: performance.now() + coverMs, recall });
         steps.push(recall);
-        await delay(moveMs);
+        await delay(coverMs);
       }
     }
     steps.push(showScene("scene", scene));

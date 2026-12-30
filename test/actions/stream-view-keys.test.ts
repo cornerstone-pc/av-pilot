@@ -19,8 +19,8 @@ const device = "Booth OBS";
 const camera = "Camera 1";
 const password = "booth-password";
 const scenes = ["worship", "preach", "outro", "black"];
-const moveSeconds = 0.2;
-const move = { device, scene: "preach", camera, preset: 3, moveScene: "black", moveSeconds };
+const coverSeconds = 0.2;
+const move = { device, scene: "preach", camera, preset: 3, coverScene: "black", coverSeconds };
 const outro = { device, scene: "outro" };
 
 function obsProfile(port: number, name = device): ObsProfile {
@@ -64,7 +64,7 @@ describe("createStreamViewKeys", () => {
         };
       },
       reportFailure: (failure) => failures.push(failure),
-      moveSceneLimitMs: 50,
+      coverSceneLimitMs: 50,
     });
     keys.setProfiles([obsProfile(obs.port)]);
   });
@@ -93,7 +93,7 @@ describe("createStreamViewKeys", () => {
     return ptz.log().map((entry) => ("raw" in entry ? entry.raw.toString("hex") : entry.url));
   }
 
-  it("shows the move scene, moves the camera, waits, then shows the scene", async () => {
+  it("shows the cover scene, moves the camera, waits, then shows the scene", async () => {
     expect(await press(move)).toEqual(["ok"]);
 
     expect(shownScenes()).toEqual(["black", "preach"]);
@@ -101,7 +101,7 @@ describe("createStreamViewKeys", () => {
     const [blackAtMs = 0, preachAtMs = 0] = obs.sceneChanges().map((change) => change.changedAtMs);
     const recalledAtMs = ptz.log()[0]?.receivedAtMs ?? 0;
     expect(recalledAtMs).toBeGreaterThan(blackAtMs);
-    expect(preachAtMs - recalledAtMs).toBeGreaterThan(moveSeconds * 1000 - 20);
+    expect(preachAtMs - recalledAtMs).toBeGreaterThan(coverSeconds * 1000 - 20);
     expect(failures).toEqual([]);
   });
 
@@ -113,7 +113,7 @@ describe("createStreamViewKeys", () => {
     expect(packets()).toEqual([recallPacket(3)]);
   });
 
-  it.each([outro, { ...outro, camera, moveScene: "black" }])(
+  it.each([outro, { ...outro, camera, coverScene: "black" }])(
     "shows only the scene with no preset: %j",
     async (settings) => {
       expect(await press(settings)).toEqual(["ok"]);
@@ -122,10 +122,10 @@ describe("createStreamViewKeys", () => {
     },
   );
 
-  it("moves the camera and shows the scene at once with no move scene", async () => {
+  it("moves the camera and shows the scene at once with no cover scene", async () => {
     const startedAtMs = performance.now();
 
-    expect(await press({ ...move, moveScene: undefined, moveSeconds: 10 })).toEqual(["ok"]);
+    expect(await press({ ...move, coverScene: undefined, coverSeconds: 10 })).toEqual(["ok"]);
     expect(performance.now() - startedAtMs).toBeLessThan(1000);
     expect(shownScenes()).toEqual(["preach"]);
     expect(packets()).toEqual([recallPacket(3)]);
@@ -136,10 +136,10 @@ describe("createStreamViewKeys", () => {
     const startedAtMs = performance.now();
 
     expect(await press(move)).toEqual(["alert"]);
-    expect(performance.now() - startedAtMs).toBeGreaterThan(moveSeconds * 1000 - 20);
+    expect(performance.now() - startedAtMs).toBeGreaterThan(coverSeconds * 1000 - 20);
     expect(packets()).toEqual([recallPacket(3)]);
     expect(failures.map(({ step, error }) => [step, error.kind])).toEqual([
-      ["move-scene", "connection-failed"],
+      ["cover-scene", "connection-failed"],
       ["scene", "connection-failed"],
     ]);
   });
@@ -155,7 +155,7 @@ describe("createStreamViewKeys", () => {
     silent.close();
     expect((ptz.log()[0]?.receivedAtMs ?? Infinity) - startedAtMs).toBeLessThan(300);
     expect(failures.map(({ step, error }) => [step, error.kind])).toEqual([
-      ["move-scene", "timeout"],
+      ["cover-scene", "timeout"],
       ["scene", "timeout"],
     ]);
   });
@@ -183,7 +183,7 @@ describe("createStreamViewKeys", () => {
 
     expect(await press(move)).toEqual(["ok"]);
     await earlier;
-    await delay(moveSeconds * 1000);
+    await delay(coverSeconds * 1000);
     expect(shownScenes()).toEqual(["black", "black", "preach"]);
     expect(packets()).toEqual([recallPacket(1), recallPacket(3)]);
     expect(earlierKey.marks()).toEqual([]);
@@ -200,20 +200,20 @@ describe("createStreamViewKeys", () => {
     expect(firstKey.marks()).toEqual([]);
     expect(shownScenes()).toEqual(["black", "preach"]);
     expect(packets()).toEqual([recallPacket(3)]);
-    expect(sceneDelayMs()).toBeGreaterThan(moveSeconds * 1000 - 20);
-    expect(sceneDelayMs()).toBeLessThan(moveSeconds * 1000 + 80);
+    expect(sceneDelayMs()).toBeGreaterThan(coverSeconds * 1000 - 20);
+    expect(sceneDelayMs()).toBeLessThan(coverSeconds * 1000 + 80);
   });
 
   it("shows the scene of a second key with the same preset after the first move", async () => {
     const first = keys.press(recordCameraKey().port, move);
     await delay(100);
 
-    expect(await press({ ...move, scene: "worship", moveSeconds: 10 })).toEqual(["ok"]);
+    expect(await press({ ...move, scene: "worship", coverSeconds: 10 })).toEqual(["ok"]);
     await first;
     expect(shownScenes()).toEqual(["black", "worship"]);
     expect(packets()).toEqual([recallPacket(3)]);
-    expect(sceneDelayMs()).toBeGreaterThan(moveSeconds * 1000 - 20);
-    expect(sceneDelayMs()).toBeLessThan(moveSeconds * 1000 + 80);
+    expect(sceneDelayMs()).toBeGreaterThan(coverSeconds * 1000 - 20);
+    expect(sceneDelayMs()).toBeLessThan(coverSeconds * 1000 + 80);
   });
 
   it("shows the scene at once after the end of the move", async () => {
@@ -221,12 +221,12 @@ describe("createStreamViewKeys", () => {
     const startedAtMs = performance.now();
 
     expect(await press({ ...move, scene: "worship" })).toEqual(["ok"]);
-    expect(performance.now() - startedAtMs).toBeLessThan(moveSeconds * 1000 - 50);
+    expect(performance.now() - startedAtMs).toBeLessThan(coverSeconds * 1000 - 50);
     expect(shownScenes()).toEqual(["black", "preach", "worship"]);
     expect(packets()).toEqual([recallPacket(3)]);
   });
 
-  it("moves the camera back when another command moved it inside the move time", async () => {
+  it("moves the camera back when another command moved it inside the cover time", async () => {
     const first = keys.press(recordCameraKey().port, move);
     await delay(100);
     await cameras.send("recallPreset", { device: camera, preset: 1 });
@@ -253,7 +253,7 @@ describe("createStreamViewKeys", () => {
     expect(failures.map(({ step, error }) => [step, error.kind])).toEqual([["preset", "timeout"]]);
   });
 
-  it("never shows a slow move scene after the scene of a later press", async () => {
+  it("never shows a slow cover scene after the scene of a later press", async () => {
     slowScene = { sceneName: "black", delayMs: 100 };
     const earlier = keys.press(recordCameraKey().port, move);
     await delay(70);

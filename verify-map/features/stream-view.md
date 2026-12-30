@@ -1,15 +1,15 @@
 # Stream View
 
-A key sets the OBS scene and the camera shot in one step. When the camera must move, OBS shows the move scene, the camera goes to the preset, and OBS shows the scene after the move time. When the camera is at the preset, or the key has no preset, OBS shows the scene at once. The key shows the OK mark after the last scene, and an alert when a step fails. The plugin log gives the reason.
+A key sets the OBS scene and the camera shot in one step. When the camera must move, OBS shows the cover scene, the camera goes to the preset, and OBS shows the scene after the cover time. When the camera is at the preset, or the key has no preset, OBS shows the scene at once. The key shows the OK mark after the last scene, and an alert when a step fails. The plugin log gives the reason.
 
 ## Sub-features
 
-- `move` shows the move scene, moves the camera, waits the move time, and shows the scene.
+- `move` shows the cover scene, moves the camera, waits the cover time, and shows the scene.
 - `same-preset` shows only the scene on a second press, and sends nothing to the camera.
 - `no-preset` shows only the scene for a key with no camera.
 - `after-recall-preset` shows only the scene when a `Recall Preset` key moved the camera to the preset before.
 - `latest-press-wins` drops the rest of an earlier press for the same OBS.
-- `double-press` keeps the first move for a second press with the same preset inside the move time.
+- `double-press` keeps the first move for a second press with the same preset inside the cover time.
 - `obs-stopped` moves the camera and shows an alert when OBS is off.
 - `camera-stopped` shows the scene and an alert when the camera is off.
 - `scene-list` lists the scenes of OBS, shows the errors of the panel, and keeps a saved scene that OBS no longer has.
@@ -19,35 +19,35 @@ A key sets the OBS scene and the camera shot in one step. When the camera must m
 
 - Drag the action `Stream View` to a key or to a Multi Action. The panel of the key opens.
 - Add OBS in the Devices part, with its port and its password. Add the camera in the same part.
-- Pick `OBS`. The panel then lists the scenes of OBS in `Scene` and in `Move scene`.
+- Pick `OBS`. The panel then lists the scenes of OBS in `Scene` and in `Cover scene`.
 - Pick `Scene`. For a shot with a camera, pick `Camera` and type `Preset`.
-- Pick `Move scene`, for example a black scene. Type `Move time (s)`, from 0 to 10.
+- Pick `Cover scene`, for example a black scene. Type `Cover time (s)`, from 0 to 10.
 - Press the key on the Stream Deck.
 
 ## Driving it with bun run verify
 
 Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- stream-view` for the whole feature, or one command below for one journey.
 
-- **Move.** Pick the scene `preach`, the camera, preset 3, the move scene `black`, and 1 second. Press the key. Run `bun run verify -- stream-view/move`. OBS shows `black`, then the camera gets `8101043f0203ff`, then OBS shows `preach` about 1 second later. The host gets `showOk` after that.
+- **Move.** Pick the scene `preach`, the camera, preset 3, the cover scene `black`, and 1 second. Press the key. Run `bun run verify -- stream-view/move`. OBS shows `black`, then the camera gets `8101043f0203ff`, then OBS shows `preach` about 1 second later. The host gets `showOk` after that.
 - **Same preset.** Press the key of `move` a second time. Run `bun run verify -- stream-view/same-preset`. OBS shows only `preach`. The camera gets no packet.
 - **No preset.** Pick the scene `outro` and leave `Camera` on `No camera`. Run `bun run verify -- stream-view/no-preset`. OBS shows only `outro`, and the camera gets no packet.
 - **After Recall Preset.** Press a `Recall Preset` key with preset 3. Replace the key with a `Stream View` key with preset 3, and press it. Run `bun run verify -- stream-view/after-recall-preset`. The plugin process stays the same. OBS shows only `preach`, and the camera gets no second packet.
-- **Latest press wins.** Press the key with preset 1 and a move time of 3 seconds. Inside that time, change the key to preset 3 and the scene `preach`, and press it. Run `bun run verify -- stream-view/latest-press-wins`. The last scene is `preach`. The scene `praise` of the first press never shows, and the host gets one `showOk`.
+- **Latest press wins.** Press the key with preset 1 and a cover time of 3 seconds. Inside that time, change the key to preset 3 and the scene `preach`, and press it. Run `bun run verify -- stream-view/latest-press-wins`. The last scene is `preach`. The scene `praise` of the first press never shows, and the host gets one `showOk`.
 - **Double press.** Press the key of `move` two times, 300 ms apart. Run `bun run verify -- stream-view/double-press`. OBS shows `black` one time, and the camera gets one packet. OBS shows `preach` about 1 second after the first press. The host gets one `showOk`.
 - **OBS stopped.** Stop OBS, then press the key. Run `bun run verify -- stream-view/obs-stopped`. The camera gets `8101043f0203ff` in less than 1 second. The host gets `showAlert`, and the log shows `connection-failed`.
 - **Camera stopped.** Stop the camera, then press the key. Run `bun run verify -- stream-view/camera-stopped`. OBS shows `black`, then `preach`. The host gets `showAlert`, and the log shows `ECONNREFUSED`.
-- **Scene list.** Pick OBS. Save a wrong password for OBS, then the correct one. Type preset 90 and move time 11. Rename a scene in OBS and open the panel again. Then stop OBS and open the panel again. Run `bun run verify -- stream-view/scene-list`. The panel lists the scenes of the fake and shows the two error lines. The saved scene shows as `preach (not in OBS)`. With OBS stopped, the panel shows the cause and keeps the saved scenes.
+- **Scene list.** Pick OBS. Save a wrong password for OBS, then the correct one. Type preset 90 and cover time 11. Rename a scene in OBS and open the panel again. Then stop OBS and open the panel again. Run `bun run verify -- stream-view/scene-list`. The panel lists the scenes of the fake and shows the two error lines. The saved scene shows as `preach (not in OBS)`. With OBS stopped, the panel shows the cause and keeps the saved scenes.
 - **Multi Action.** Put the action in a Multi Action, with the fields of `move`, and press the Multi Action. Run `bun run verify -- stream-view/multi-action`. The proof is the same as for `move`.
 
 ## Gotchas
 
 - The plugin does not see a camera move by hand or by the remote control. The next press with the recorded preset does not move the camera.
-- The record of the last preset is only in memory. The first press after a restart of the plugin uses the move scene.
+- The record of the last preset is only in memory. The first press after a restart of the plugin uses the cover scene.
 - `Recall Preset`, `Save Preset`, and `Stream View` share the record. A failed camera command, or a change of the host or the port of the camera, clears it.
-- A Multi Action does not wait for this action. The later steps run while the move scene shows.
-- A press with the same camera and preset inside the move time waits for the rest of that time. A `Recall Preset` key gives no move time, so a press of `Stream View` right after it shows the scene at once.
-- The plugin waits for the move scene 300 ms at most before it moves the camera. An OBS that never answers delays the alert, not the camera.
-- When OBS shows the move scene and then refuses the scene, the stream stays on the move scene and the key shows the alert. This occurs after someone renames a scene in OBS.
+- A Multi Action does not wait for this action. The later steps run while the cover scene shows.
+- A press with the same camera and preset inside the cover time waits for the rest of that time. A `Recall Preset` key gives no cover time, so a press of `Stream View` right after it shows the scene at once.
+- The plugin waits for the cover scene 300 ms at most before it moves the camera. An OBS that never answers delays the alert, not the camera.
+- When OBS shows the cover scene and then refuses the scene, the stream stays on the cover scene and the key shows the alert. This occurs after someone renames a scene in OBS.
 - The panel saves the key only when `OBS`, `Scene`, and each typed field are valid. A camera needs a preset.
 - The harness has one key. `after-recall-preset` replaces the key, and `latest-press-wins` changes the settings of the key between the two presses.
 
@@ -55,13 +55,13 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- stream-
 
 - The app shows the action `Stream View` in the list, with its icon.
 - The key shows the OK mark and the alert on the hardware.
-- A press of a second key inside the move time of the first key drops the rest of the first press.
-- A Multi Action runs its later steps while the move scene shows.
+- A press of a second key inside the cover time of the first key drops the rest of the first press.
+- A Multi Action runs its later steps while the cover scene shows.
 - A real OBS changes its program scene, and the panel lists its scenes.
 
 ### Unverified until a church-booth smoke test
 
 - The real scene names of the church OBS are in the list of the panel.
-- The move time covers the longest move of the real camera.
+- The cover time covers the longest move of the real camera.
 - The look of the cut to black and back on the real stream.
 - The booth PC reaches the church OBS and the real camera, and both answer before the time limit of 2 s.

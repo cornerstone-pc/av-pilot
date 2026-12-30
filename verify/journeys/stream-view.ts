@@ -10,15 +10,15 @@ import { countSince } from "./volunteer";
 const obsName = "Booth OBS";
 const obsPassword = "booth-password";
 const cameraName = "Camera 1";
-const moveMs = 1000;
-const replacedMoveMs = 3000;
+const coverMs = 1000;
+const replacedCoverMs = 3000;
 const timerSlackMs = 20;
-const moveLimitMs = moveMs + 500;
+const coverLimitMs = coverMs + 500;
 
-type Shot = { camera?: string; preset?: string; moveScene?: string; moveTime?: string };
+type Shot = { camera?: string; preset?: string; coverScene?: string; coverTime?: string };
 type Fakes = { obs: ObsFake; camera: CameraFake };
 
-const moveShot: Shot = { camera: cameraName, preset: "3", moveScene: "black", moveTime: "1" };
+const moveShot: Shot = { camera: cameraName, preset: "3", coverScene: "black", coverTime: "1" };
 
 function recallPacket(preset: number): string {
   return Buffer.from([0x81, 0x01, 0x04, 0x3f, 0x02, preset, 0xff]).toString("hex");
@@ -64,7 +64,7 @@ async function setShot(
   { deck, step }: Stage,
   panel: Panel,
   scene: string,
-  { camera, preset, moveScene, moveTime = "2" }: Shot = {},
+  { camera, preset, coverScene, coverTime = "2" }: Shot = {},
 ): Promise<void> {
   await step(
     `Set the scene ${scene}${preset === undefined ? "" : ` and preset ${preset}`}`,
@@ -80,17 +80,17 @@ async function setShot(
       if (preset !== undefined) {
         await panel.typePreset(preset);
       }
-      if (moveScene !== undefined) {
-        await panel.pick("Move scene", moveScene);
+      if (coverScene !== undefined) {
+        await panel.pick("Cover scene", coverScene);
       }
-      await panel.typeMoveTime(moveTime);
+      await panel.typeCoverTime(coverTime);
       const settings = {
         device: obsName,
         scene,
         ...(camera === undefined ? {} : { camera }),
         ...(preset === undefined ? {} : { preset: Number(preset) }),
-        ...(moveScene === undefined ? {} : { moveScene }),
-        moveSeconds: Number(moveTime),
+        ...(coverScene === undefined ? {} : { coverScene }),
+        coverSeconds: Number(coverTime),
       };
       await waitUntil("the host gets the settings of the key", () =>
         deck
@@ -134,10 +134,10 @@ async function pressToMove(deck: StreamDeckHost, { obs, camera }: Fakes): Promis
   const [recall] = camera.packetLog();
   const okAtMs = deck.atMsSince(mark, "showOk");
   assert.ok(black && preach && recall && okAtMs !== undefined, "A step has no time");
-  assert.ok(black.changedAtMs < recall.receivedAtMs, "The camera moved before the move scene");
+  assert.ok(black.changedAtMs < recall.receivedAtMs, "The camera moved before the cover scene");
   const waitedMs = Math.round(preach.changedAtMs - recall.receivedAtMs);
   assert.ok(
-    waitedMs >= moveMs - timerSlackMs && waitedMs <= moveLimitMs,
+    waitedMs >= coverMs - timerSlackMs && waitedMs <= coverLimitMs,
     `The scene came ${waitedMs} ms after the packet`,
   );
   assert.ok(okAtMs > preach.changedAtMs, "The host got showOk before the last scene");
@@ -241,7 +241,7 @@ export const streamViewJourneys: Journey[] = [
       await setShot(stage, panel, "praise", {
         ...moveShot,
         preset: "1",
-        moveTime: String(replacedMoveMs / 1000),
+        coverTime: String(replacedCoverMs / 1000),
       });
       const mark = deck.mark();
       await step("Press the key with preset 1", async () => {
@@ -251,22 +251,22 @@ export const streamViewJourneys: Journey[] = [
         return `OBS shows "black", the camera gets ${recallPacket(1)}`;
       });
       await setShot(stage, panel, "preach", moveShot);
-      await step("Press the key with preset 3 inside the move time", async () => {
-        assert.deepEqual(shownScenes(obs), ["black"], "The first move time is over");
+      await step("Press the key with preset 3 inside the cover time", async () => {
+        assert.deepEqual(shownScenes(obs), ["black"], "The first cover time is over");
         deck.pressKey();
         await waitForMark(deck, mark, "showOk");
         assert.deepEqual(camera.packets(), [recallPacket(1), recallPacket(3)]);
         assert.deepEqual(shownScenes(obs), ["black", "black", "preach"]);
         return `the camera gets ${recallPacket(3)}, OBS shows "preach", showOk`;
       });
-      await step("Wait for the end of the first move time", async () => {
+      await step("Wait for the end of the first cover time", async () => {
         const recalledAtMs = camera.packetLog()[0]?.receivedAtMs ?? Infinity;
-        const endsAtMs = recalledAtMs + replacedMoveMs + 500;
+        const endsAtMs = recalledAtMs + replacedCoverMs + 500;
         assert.ok(
-          (obs.sceneChanges().at(-1)?.changedAtMs ?? Infinity) < recalledAtMs + replacedMoveMs,
-          "The second press ended after the first move time",
+          (obs.sceneChanges().at(-1)?.changedAtMs ?? Infinity) < recalledAtMs + replacedCoverMs,
+          "The second press ended after the first cover time",
         );
-        await waitUntil("the first move time is over", () => performance.now() > endsAtMs);
+        await waitUntil("the first cover time is over", () => performance.now() > endsAtMs);
         assert.deepEqual(shownScenes(obs), ["black", "black", "preach"]);
         await waitForMark(deck, mark, "showOk");
         return 'OBS still shows "preach", never "praise", and the first press gave no mark';
@@ -280,7 +280,7 @@ export const streamViewJourneys: Journey[] = [
       const { deck, step } = stage;
       const { panel, obs, camera } = await openPanelWithDevices(stage);
       await setShot(stage, panel, "preach", moveShot);
-      await step("Press the key two times inside the move time", async () => {
+      await step("Press the key two times inside the cover time", async () => {
         const mark = deck.mark();
         const firstPressAtMs = performance.now();
         deck.pressKey();
@@ -298,7 +298,7 @@ export const streamViewJourneys: Journey[] = [
         const recalledAtMs = camera.packetLog()[0]?.receivedAtMs ?? Number.NaN;
         const shownMs = Math.round(shownAtMs - firstPressAtMs);
         assert.ok(
-          shownAtMs - recalledAtMs >= moveMs - timerSlackMs && shownMs < moveMs + 250,
+          shownAtMs - recalledAtMs >= coverMs - timerSlackMs && shownMs < coverMs + 250,
           `The scene came ${shownMs} ms after the first press`,
         );
         return `the second press comes after ${secondPressMs} ms, the camera gets only ${recallPacket(3)}, OBS shows "black", then "preach" ${shownMs} ms after the first press, one showOk`;
@@ -323,7 +323,7 @@ export const streamViewJourneys: Journey[] = [
         const recalledAtMs = camera.packetLog()[0]?.receivedAtMs ?? Infinity;
         const delayMs = Math.round(recalledAtMs - pressedAtMs);
         assert.ok(delayMs < 1000, `The camera got the packet after ${delayMs} ms`);
-        await waitForLog(stage, ["move-scene", "connection-failed"]);
+        await waitForLog(stage, ["cover-scene", "connection-failed"]);
         return `the camera gets ${recallPacket(3)} ${delayMs} ms after the press, showAlert, and the log shows connection-failed`;
       });
     },
@@ -366,9 +366,9 @@ export const streamViewJourneys: Journey[] = [
       await step("Pick OBS", async () => {
         await pickObs(panel);
         assert.deepEqual(await panel.choices("Scene"), ["Select a scene", ...sceneNames]);
-        assert.deepEqual(await panel.choices("Move scene"), ["No move scene", ...sceneNames]);
+        assert.deepEqual(await panel.choices("Cover scene"), ["No cover scene", ...sceneNames]);
         assert.deepEqual(await panel.choices("Camera"), ["No camera", cameraName]);
-        return `Scene and Move scene list the ${sceneNames.length} scenes of OBS`;
+        return `Scene and Cover scene list the ${sceneNames.length} scenes of OBS`;
       });
       await step("Save a wrong password, then the correct one", async () => {
         await panel.edit(obsName);
@@ -387,12 +387,12 @@ export const streamViewJourneys: Journey[] = [
         return "the panel shows the refusal, then lists the scenes with no new pick of OBS";
       });
       await setShot(stage, panel, "preach", moveShot);
-      await step("Type a bad preset and a bad move time", async () => {
+      await step("Type a bad preset and a bad cover time", async () => {
         const mark = deck.mark();
         await panel.typePreset("90");
         assert.equal(await panel.presetError(), "Type a whole number from 0 to 89 for the preset.");
-        await panel.typeMoveTime("11");
-        assert.equal(await panel.moveTimeError(), "Type a move time from 0 to 10 seconds.");
+        await panel.typeCoverTime("11");
+        assert.equal(await panel.coverTimeError(), "Type a cover time from 0 to 10 seconds.");
         await panel.screenshot("bad-fields");
         assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved a bad value");
         return "the panel shows the two error lines, and the host got no setSettings";
@@ -410,8 +410,8 @@ export const streamViewJourneys: Journey[] = [
           await reopened.selected("OBS"),
           await reopened.selected("Camera"),
           await reopened.preset(),
-          await reopened.selected("Move scene"),
-          await reopened.moveTime(),
+          await reopened.selected("Cover scene"),
+          await reopened.coverTime(),
         ];
         assert.deepEqual(shown, [obsName, cameraName, "3", "black", "1"]);
         await reopened.screenshot("missing-scene");
@@ -424,7 +424,7 @@ export const streamViewJourneys: Journey[] = [
           (await reopened.obsError()).startsWith("No OBS WebSocket server at "),
         );
         assert.equal(await reopened.selected("Scene"), "preach");
-        assert.equal(await reopened.selected("Move scene"), "black");
+        assert.equal(await reopened.selected("Cover scene"), "black");
         await reopened.screenshot("obs-stopped");
         return `the panel shows "${await reopened.obsError()}" and keeps preach and black`;
       });

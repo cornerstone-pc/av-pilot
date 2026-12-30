@@ -2,7 +2,7 @@ import { z } from "zod";
 import { presetNumber } from "./camera-preset-settings";
 import { parseSettings, type SettingsResult } from "./parse-settings";
 
-export const moveDurationSeconds = z.number().min(0).max(10);
+export const coverDurationSeconds = z.number().min(0).max(10);
 
 const streamViewSettingsSchema = z
   .object({
@@ -10,8 +10,8 @@ const streamViewSettingsSchema = z
     scene: z.string().min(1),
     camera: z.string().min(1).optional(),
     preset: presetNumber.optional(),
-    moveScene: z.string().min(1).optional(),
-    moveSeconds: moveDurationSeconds.default(2),
+    coverScene: z.string().min(1).optional(),
+    coverSeconds: coverDurationSeconds.default(2),
   })
   .refine(({ camera, preset }) => preset === undefined || camera !== undefined, {
     path: ["preset"],

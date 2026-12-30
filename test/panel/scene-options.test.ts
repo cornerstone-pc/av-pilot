@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { moveSceneOptions, requiredSceneOptions } from "../../src/panel/scene-options";
+import { coverSceneOptions, requiredSceneOptions } from "../../src/panel/scene-options";
 
 const scenes = ["preach", "black"];
 const preach = { value: "preach", label: "preach", isDisabled: false };
 const black = { value: "black", label: "black", isDisabled: false };
-const noMoveScene = { value: "", label: "No move scene", isDisabled: false };
+const noCoverScene = { value: "", label: "No cover scene", isDisabled: false };
 
 describe("requiredSceneOptions", () => {
   it("lists the scenes of OBS", () => {
@@ -32,14 +32,14 @@ describe("requiredSceneOptions", () => {
   });
 });
 
-describe("moveSceneOptions", () => {
+describe("coverSceneOptions", () => {
   it.each(["", "black"])("offers the empty choice first with %j saved", (saved) => {
-    expect(moveSceneOptions(scenes, saved)).toEqual([noMoveScene, preach, black]);
+    expect(coverSceneOptions(scenes, saved)).toEqual([noCoverScene, preach, black]);
   });
 
   it("keeps and marks a saved scene that OBS does not have", () => {
-    expect(moveSceneOptions(scenes, "dark")).toEqual([
-      noMoveScene,
+    expect(coverSceneOptions(scenes, "dark")).toEqual([
+      noCoverScene,
       { value: "dark", label: "dark (not in OBS)", isDisabled: true },
       preach,
       black,
