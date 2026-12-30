@@ -1,9 +1,4 @@
-import {
-  createCameraPresets,
-  type CameraPresetOptions,
-  type CameraProfile,
-  type KeyPort,
-} from "./camera-presets";
+import { createCameraPresets, type CameraPresetOptions, type KeyPort } from "./camera-presets";
 
 type SavePresetOptions = CameraPresetOptions & { holdLimitMs?: number };
 
@@ -17,7 +12,6 @@ export function createSavePresetKeys({ holdLimitMs = 1000, ...options }: SavePre
   }
 
   return {
-    setProfiles: (profiles: CameraProfile[]): void => presets.setProfiles(profiles),
     press(id: string, port: KeyPort, settings: unknown): void {
       cancelHold(id);
       const timer = setTimeout(() => {

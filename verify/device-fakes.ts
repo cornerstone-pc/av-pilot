@@ -3,11 +3,13 @@ import { startObsServer } from "../test/fakes/obs-server";
 import { startPtzOpticsServer } from "../test/fakes/ptzoptics-server";
 import { startSpotifyServer } from "../test/fakes/spotify-server";
 import { startX32Server } from "../test/fakes/x32-server";
-import { playlists } from "./fakes";
+import { playlists, scenes } from "./fakes";
 
 export type DeviceFake = { packetLog: () => object[]; stop: () => Promise<void> };
 
 export type CameraFake = Awaited<ReturnType<typeof startCameraFake>>;
+
+export type ObsFake = Awaited<ReturnType<typeof startObsFake>>;
 
 export type SpotifyFake = Awaited<ReturnType<typeof startSpotifyFake>>;
 
@@ -72,12 +74,14 @@ export async function startCameraFake() {
 }
 
 export async function startObsFake(password: string) {
-  const server = startObsServer({ password });
+  const server = startObsServer({ password, scenes });
   let stopped: Promise<void> | undefined;
 
   return {
     port: server.port,
     messages: (): unknown[] => server.log().map(({ message }) => message),
+    sceneChanges: () => server.sceneChanges(),
+    setScenes: (names: string[]): void => server.setScenes(names),
     packetLog: () =>
       server.log().map(({ message, receivedAtMs }) => ({ atMs: receivedAtMs, message })),
     stop: (): Promise<void> => (stopped ??= server.stop()),

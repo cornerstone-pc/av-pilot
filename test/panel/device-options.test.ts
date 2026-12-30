@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { deviceOptions } from "../../src/panel/device-options";
+import { deviceOptions, optionalDeviceOptions } from "../../src/panel/device-options";
 
 const mixer = { kind: "x32", name: "X32", host: "192.0.2.20" };
 const monitorMixer = { ...mixer, name: "Monitor X32" };
@@ -43,6 +43,16 @@ describe("deviceOptions", () => {
     ]);
   });
 
+  it("lists only the OBS devices for an OBS key", () => {
+    const obs = { kind: "obs", name: "Booth OBS", host: "192.0.2.30" };
+    expect(deviceOptions({ devices: [mixer, obs] }, "Booth OBS", "obs")).toEqual([
+      { value: "Booth OBS", label: "Booth OBS", isDisabled: false },
+    ]);
+    expect(deviceOptions({ devices: [mixer] }, "", "obs")).toEqual([
+      { value: "", label: "No OBS device profile", isDisabled: true },
+    ]);
+  });
+
   it("asks for a device when the key has none", () => {
     expect(deviceOptions({ devices: [mixer] }, "", "x32")).toEqual([
       { value: "", label: "Select a device", isDisabled: true },
@@ -54,6 +64,31 @@ describe("deviceOptions", () => {
     expect(deviceOptions({ devices: [mixer] }, "Old X32", "x32")).toEqual([
       { value: "Old X32", label: "Old X32 (no device profile)", isDisabled: true },
       mixerOption,
+    ]);
+  });
+});
+
+describe("optionalDeviceOptions", () => {
+  const field = { deviceKind: "ptzoptics", emptyLabel: "No camera" } as const;
+  const noCamera = { value: "", label: "No camera", isDisabled: false };
+  const cameraOption = { value: "Camera 1", label: "Camera 1", isDisabled: false };
+
+  it.each(["", "Camera 1"])("offers the empty choice first with %j saved", (savedDevice) => {
+    expect(optionalDeviceOptions({ devices: [mixer, camera] }, savedDevice, field)).toEqual([
+      noCamera,
+      cameraOption,
+    ]);
+  });
+
+  it("offers only the empty choice with no profile", () => {
+    expect(optionalDeviceOptions({}, "", field)).toEqual([noCamera]);
+  });
+
+  it("keeps a saved device that has no profile", () => {
+    expect(optionalDeviceOptions({ devices: [camera] }, "Old camera", field)).toEqual([
+      noCamera,
+      { value: "Old camera", label: "Old camera (no device profile)", isDisabled: true },
+      cameraOption,
     ]);
   });
 });

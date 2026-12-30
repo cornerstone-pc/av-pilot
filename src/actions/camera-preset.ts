@@ -5,22 +5,16 @@ import streamDeck, {
   type KeyUpEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import { createPtzOpticsClient } from "../devices/ptzoptics";
+import type { CameraClients } from "./camera-clients";
 import { recallPresetActionId, savePresetActionId } from "./camera-preset-settings";
-import {
-  createCameraPresets,
-  type CameraPresetOptions,
-  type CameraProfile,
-  type KeyPort,
-} from "./camera-presets";
+import { createCameraPresets, type KeyPort, type PresetFailure } from "./camera-presets";
 import { createSavePresetKeys } from "./save-preset-keys";
 
 const logger = streamDeck.logger.createScope("Camera preset");
 
-const presetOptions: CameraPresetOptions = {
-  openClient: createPtzOpticsClient,
-  reportFailure: (failure) => logger.error("Camera preset failed", failure),
-};
+function reportFailure(failure: PresetFailure): void {
+  logger.error("Camera preset failed", failure);
+}
 
 function logCommandFailure(error: unknown): void {
   logger.error("Stream Deck command failed", error);
@@ -35,10 +29,11 @@ function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
 
 @action({ UUID: recallPresetActionId })
 export class RecallPresetAction extends SingletonAction {
-  readonly #presets = createCameraPresets("recallPreset", presetOptions);
+  readonly #presets: ReturnType<typeof createCameraPresets>;
 
-  setProfiles(profiles: CameraProfile[]): void {
-    this.#presets.setProfiles(profiles);
+  constructor(cameras: CameraClients) {
+    super();
+    this.#presets = createCameraPresets("recallPreset", { cameras, reportFailure });
   }
 
   override async onKeyDown(ev: KeyDownEvent): Promise<void> {
@@ -48,10 +43,11 @@ export class RecallPresetAction extends SingletonAction {
 
 @action({ UUID: savePresetActionId })
 export class SavePresetAction extends SingletonAction {
-  readonly #keys = createSavePresetKeys(presetOptions);
+  readonly #keys: ReturnType<typeof createSavePresetKeys>;
 
-  setProfiles(profiles: CameraProfile[]): void {
-    this.#keys.setProfiles(profiles);
+  constructor(cameras: CameraClients) {
+    super();
+    this.#keys = createSavePresetKeys({ cameras, reportFailure });
   }
 
   override onKeyDown(ev: KeyDownEvent): void {

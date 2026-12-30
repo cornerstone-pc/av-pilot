@@ -1,4 +1,5 @@
 import streamDeck from "@elgato/streamdeck";
+import { createCameraClients } from "./actions/camera-clients";
 import { RecallPresetAction, SavePresetAction } from "./actions/camera-preset";
 import { FadeFaderAction } from "./actions/fade-fader";
 import { MuteChannelAction } from "./actions/mute-channel";
@@ -7,10 +8,13 @@ import { PlayAtTimestampAction } from "./actions/play-at-timestamp";
 import { PlayPauseAction } from "./actions/play-pause";
 import { RawOscAction } from "./actions/raw-osc";
 import { RecorderAction } from "./actions/recorder";
+import { StreamViewAction } from "./actions/stream-view";
 import { createX32Clients } from "./actions/x32-clients";
 import { testConnection } from "./config/connection-test";
 import { testConnectionRequestSchema, type TestConnectionRequest } from "./config/device-messages";
 import { parseDeviceProfiles, type DeviceProfile } from "./config/devices";
+import { obsScenesRequestSchema, type ObsScenesRequest } from "./config/obs-messages";
+import { readObsScenes } from "./config/obs-scenes";
 import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
 import { createSpotifyClients } from "./config/spotify-clients";
@@ -39,8 +43,10 @@ const muteChannelAction = new MuteChannelAction(x32Clients);
 const fadeFaderAction = new FadeFaderAction(x32Clients);
 const rawOscAction = new RawOscAction(x32Clients);
 const recorderAction = new RecorderAction(x32Clients);
-const recallPresetAction = new RecallPresetAction();
-const savePresetAction = new SavePresetAction();
+const cameraClients = createCameraClients(createPtzOpticsClient);
+const recallPresetAction = new RecallPresetAction(cameraClients);
+const savePresetAction = new SavePresetAction(cameraClients);
+const streamViewAction = new StreamViewAction(cameraClients);
 
 const settingsPort: SettingsPort = {
   readSettings: () => streamDeck.settings.getGlobalSettings(),
@@ -93,9 +99,8 @@ function applyDeviceProfiles(globalSettings: unknown): void {
     void muteGroupAction.readConsoles();
     void muteChannelAction.readConsoles();
     void recorderAction.readConsoles();
-    const cameras = result.profiles.filter((profile) => profile.kind === "ptzoptics");
-    recallPresetAction.setProfiles(cameras);
-    savePresetAction.setProfiles(cameras);
+    cameraClients.setProfiles(result.profiles.filter((profile) => profile.kind === "ptzoptics"));
+    streamViewAction.setProfiles(result.profiles.filter((profile) => profile.kind === "obs"));
     spotifySignIn.setProfiles(result.profiles.filter((profile) => profile.kind === "spotify"));
   } else {
     logger.error("Device profiles rejected", result.error);
@@ -127,6 +132,16 @@ async function sendConnectionTest(request: TestConnectionRequest): Promise<void>
   );
 }
 
+async function sendObsScenes(request: ObsScenesRequest): Promise<void> {
+  await streamDeck.ui.sendToPropertyInspector(
+    await readObsScenes(request, {
+      profiles: deviceProfiles,
+      openObs: createObsClient,
+      reportFailure: (error) => logger.error("OBS scenes not listed", error),
+    }),
+  );
+}
+
 async function sendPlaybackDevices(request: PlaybackDevicesRequest): Promise<void> {
   await streamDeck.ui.sendToPropertyInspector(
     await readPlaybackDevices(request, {
@@ -149,6 +164,7 @@ streamDeck.ui.onSendToPlugin(({ payload }) => {
   const request = spotifyRequestSchema.safeParse(payload);
   const devicesRequest = playbackDevicesRequestSchema.safeParse(payload);
   const songsRequest = playlistSongsRequestSchema.safeParse(payload);
+  const scenesRequest = obsScenesRequestSchema.safeParse(payload);
   const connectionRequest = testConnectionRequestSchema.safeParse(payload);
   if (request.success) {
     void spotifySignIn.answer(request.data).catch(logPanelFailure);
@@ -156,6 +172,10 @@ streamDeck.ui.onSendToPlugin(({ payload }) => {
     void sendPlaybackDevices(devicesRequest.data).catch(logPanelFailure);
   } else if (songsRequest.success) {
     void sendPlaylistSongs(songsRequest.data).catch(logPanelFailure);
+  } else if (scenesRequest.success) {
+    void sendObsScenes(scenesRequest.data).catch((error: unknown) =>
+      logger.error("Panel request failed", error),
+    );
   } else if (connectionRequest.success) {
     void sendConnectionTest(connectionRequest.data).catch((error: unknown) =>
       logger.error("Connection test failed", error),
@@ -176,6 +196,7 @@ streamDeck.actions.registerAction(playAtTimestampAction);
 streamDeck.actions.registerAction(playPauseAction);
 streamDeck.actions.registerAction(recallPresetAction);
 streamDeck.actions.registerAction(savePresetAction);
+streamDeck.actions.registerAction(streamViewAction);
 
 await streamDeck.connect();
 applyDeviceProfiles(await withSettings(({ readSettings }) => readSettings()));

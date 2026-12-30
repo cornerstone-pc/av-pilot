@@ -138,7 +138,7 @@ export async function runJourney({
         panel = await openPanel({
           browser,
           pluginFolder: plugin.folder,
-          pagePath: panelPage(journey.action),
+          pagePath: panelPage(deck.action()),
           panelArguments: deck.panelArguments(),
           evidenceFolder,
           openedAtMs,

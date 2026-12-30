@@ -54,6 +54,24 @@ describe("startStreamDeckHost", () => {
     ]);
   });
 
+  it("replaces the key with a key of another action", async () => {
+    const deck = startStreamDeckHost("recall-preset");
+    const received = await registerPlugin(deck);
+    deck.replaceKey("stream-view");
+    await waitUntil("the plugin gets two events", () => received.length === 2);
+    const appKey = { device: "deck-1" };
+    expect(received).toMatchObject([
+      { event: "willDisappear", ...appKey, action: "com.cornerstone-pc.av-pilot.recall-preset" },
+      {
+        event: "willAppear",
+        ...appKey,
+        action: "com.cornerstone-pc.av-pilot.stream-view",
+        payload: { settings: {} },
+      },
+    ]);
+    expect(deck.action()).toBe("stream-view");
+  });
+
   it("sends the appear event and the press of a child of a Multi Action", async () => {
     const deck = startStreamDeckHost("mute-group", { isInMultiAction: true });
     const received = await registerPlugin(deck);
