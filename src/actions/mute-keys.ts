@@ -61,7 +61,9 @@ export function createMuteKeys<Settings extends MuteSettings>(
 
   function shownAddresses(device: string): string[] {
     return Array.from(keys.values()).flatMap(({ parsed }) =>
-      parsed.ok && parsed.settings.device === device ? [addressOf(parsed.settings)] : [],
+      parsed.ok && clients.nameOf(parsed.settings.device) === device
+        ? [addressOf(parsed.settings)]
+        : [],
     );
   }
 
@@ -110,7 +112,7 @@ export function createMuteKeys<Settings extends MuteSettings>(
     for (const { port, parsed } of keys.values()) {
       if (
         parsed.ok &&
-        parsed.settings.device === device &&
+        clients.nameOf(parsed.settings.device) === device &&
         addressOf(parsed.settings) === address
       ) {
         port.setState(state);

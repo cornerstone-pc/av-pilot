@@ -40,11 +40,14 @@ connectKeyPanel({
   },
   fields: [sceneSelect, presetInput, coverSceneSelect, coverSecondsInput],
   connectFields(socket, sender) {
+    let requestedDevice = "";
+
     function requestScenes(): void {
       if (obsSelect.value === "") {
         return;
       }
-      const payload: ObsScenesRequest = { event: "readObsScenes", device: obsSelect.value };
+      requestedDevice = obsSelect.value;
+      const payload: ObsScenesRequest = { event: "readObsScenes", device: requestedDevice };
       socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
     }
 
@@ -65,7 +68,7 @@ connectKeyPanel({
         requestScenes();
       }
       const reply = obsScenesMessageSchema.safeParse(payload);
-      if (reply.success && reply.data.device === obsSelect.value) {
+      if (reply.success && reply.data.device === requestedDevice) {
         obsErrorLine.textContent = reply.data.ok ? "" : reply.data.message;
         const scenes = reply.data.ok ? reply.data.scenes : undefined;
         showScenes(scenes, sceneSelect.value, coverSceneSelect.value);

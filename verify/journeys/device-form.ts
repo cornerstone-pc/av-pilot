@@ -4,7 +4,16 @@ import type { Panel } from "../panel";
 import type { Journey } from "../stage";
 import type { StreamDeckHost } from "../stream-deck-host";
 import { waitUntil } from "../wait";
-import { addX32, configureKey, countSince, pressToAlert, pressToState, x32Name } from "./volunteer";
+import {
+  addX32,
+  changeAtConsole,
+  configureKey,
+  countSince,
+  muteGroupPacket,
+  pressToAlert,
+  pressToState,
+  x32Name,
+} from "./volunteer";
 
 const renamedX32 = "Booth X32";
 const cameraName = "Camera 1";
@@ -175,6 +184,51 @@ export const deviceFormJourneys: Journey[] = [
         const proof = await pressToState({ deck, x32: secondX32, group: 1, state: 1 });
         assert.equal(firstX32.packetCount(), firstPacket, "The first X32 got a packet");
         return `${proof}, and no packet at the first address`;
+      });
+    },
+  },
+  {
+    id: "stale-name",
+    action: "mute-group",
+    async run(stage) {
+      const { deck, step, startX32, openPanel } = stage;
+      const x32 = await startX32();
+      const panel = await openPanel();
+      const secondName = "Monitor X32";
+      await step("Add an X32", () => addX32(panel, x32Name, x32.port));
+      await step("Pick the device, group 1, and Mute", () =>
+        configureKey(stage, panel, { device: x32Name, group: 1, mode: "Mute" }),
+      );
+      await step("Change the name of the X32", async () => {
+        await panel.edit(x32Name);
+        return await addX32(panel, renamedX32, x32.port);
+      });
+      await step("Open the panel again", async () => {
+        const reopened = await openPanel();
+        await waitUntil(
+          `the Device dropdown shows ${renamedX32}`,
+          async () => (await reopened.selected("Device")) === renamedX32,
+        );
+        assert.deepEqual(await reopened.deviceOptions(), [renamedX32]);
+        await reopened.screenshot("stale-name");
+        return `the Device dropdown shows only ${renamedX32}`;
+      });
+      await step("Press the key that has the old name", () =>
+        pressToState({ deck, x32, group: 1, state: 1 }),
+      );
+      await step("Unmute the group at the console", () =>
+        changeAtConsole(stage, x32, { packet: muteGroupPacket(1, 0), state: 0 }),
+      );
+      await step("Add a second X32 and press the key", async () => {
+        const reopened = await openPanel();
+        await addX32(reopened, secondName, x32.port);
+        const staleOption = `${x32Name} (no device profile)`;
+        assert.deepEqual(await reopened.deviceOptions(), [staleOption, renamedX32, secondName]);
+        assert.equal(await reopened.selected("Device"), staleOption);
+        const firstPacket = x32.packetCount();
+        const proof = await pressToAlert(deck);
+        assert.deepEqual(x32.writesSince(firstPacket), [], "The X32 got a write");
+        return `the Device dropdown shows "${staleOption}", ${proof}, and no write at the X32`;
       });
     },
   },

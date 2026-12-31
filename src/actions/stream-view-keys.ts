@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { z } from "zod";
 import { createQueue } from "../config/queue";
+import { resolveDeviceName } from "../devices/device-name";
 import type { createObsClient, obsProfileSchema } from "../devices/obs";
 import type { CameraClients, MoveEnd, SendError } from "./camera-clients";
 import type { KeyPort } from "./camera-presets";
@@ -31,7 +32,7 @@ type CameraMove = {
 };
 
 type StreamViewOptions = {
-  cameras: Pick<CameraClients, "send" | "startMove" | "lastPreset">;
+  cameras: Pick<CameraClients, "nameOf" | "send" | "startMove" | "lastPreset">;
   openObs: (address: { host: string; port: number; password: string }) => SceneClient;
   reportFailure: (failure: StreamViewFailure) => void;
   reportMove: (report: MoveReport) => void;
@@ -96,7 +97,10 @@ export function createStreamViewKeys({
   }
 
   async function run(port: KeyPort, settings: StreamViewSettings): Promise<void> {
-    const { device, scene, camera, preset, coverScene, coverSeconds } = settings;
+    const { scene, preset, coverScene, coverSeconds } = settings;
+    const obsNames = profiles.map(({ name }) => name);
+    const device = resolveDeviceName(settings.device, obsNames);
+    const camera = settings.camera === undefined ? undefined : cameras.nameOf(settings.camera);
     const press = Symbol(device);
     const enqueueScene = sceneQueueOf(device);
     const steps: Promise<boolean>[] = [];

@@ -27,4 +27,19 @@ describe("createSpotifyClients", () => {
     clients.setProfiles([]);
     expect(clients.get("Spotify")).toBeUndefined();
   });
+
+  it("gives the only client for a stale device name", () => {
+    const clients = createSpotifyClients(({ clientId }) =>
+      createSpotifyClient({
+        clientId,
+        tokenStore: { read: async () => undefined, write: async () => {} },
+      }),
+    );
+    clients.setProfiles([spotify]);
+    expect(clients.get("Booth Spotify")).toBe(clients.get("Spotify"));
+    expect(clients.get("")).toBeUndefined();
+
+    clients.setProfiles([spotify, { ...spotify, name: "Youth Spotify" }]);
+    expect(clients.get("Booth Spotify")).toBeUndefined();
+  });
 });

@@ -94,6 +94,8 @@ describe("createRawOscKeys", () => {
       "invalid-message",
     ],
   ])("shows the alert and sends nothing with %s", async (_case, invalid, kind) => {
+    const mixer = { kind: "x32", name: "X32", host: "127.0.0.1", port: server.port } as const;
+    x32Clients.setProfiles([mixer, { ...mixer, name: "Monitor X32" }]);
     const key = recordCameraKey();
     await keys.press(key.port, invalid);
     await keys.press(recordCameraKey().port, { device: "X32", address: "/info", args: [] });

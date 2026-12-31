@@ -40,6 +40,13 @@ describe("the last preset of createCameraClients", () => {
     expect(cameras.lastPreset("Camera 2")).toBeUndefined();
   });
 
+  it("belongs to the only camera when the key has a stale device name", async () => {
+    const stale = { device: "Old camera", preset: 3 };
+    expect(await cameras.send("recallPreset", stale)).toEqual({ ok: true });
+
+    expect(cameras.lastPreset(device)).toBe(3);
+  });
+
   it("is the preset of a started move", async () => {
     const move = await cameras.startMove({ device, preset: 3 }, 100);
 

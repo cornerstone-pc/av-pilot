@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import type { DeviceProfile } from "../../src/config/devices";
 import { readObsScenes } from "../../src/config/obs-scenes";
 import { createObsClient } from "../../src/devices/obs";
 import { startObsServer } from "../fakes/obs-server";
@@ -11,11 +12,14 @@ describe("readObsScenes", () => {
   let obs: ReturnType<typeof startObsServer>;
   let failures: string[];
 
-  function read(requested = device, savedPassword = password) {
+  function read(requested = device, savedPassword = password, otherProfiles: DeviceProfile[] = []) {
     return readObsScenes(
       { event: "readObsScenes", device: requested },
       {
-        profiles: [{ kind: "obs", name: device, host, port: obs.port, password: savedPassword }],
+        profiles: [
+          { kind: "obs", name: device, host, port: obs.port, password: savedPassword },
+          ...otherProfiles,
+        ],
         openObs: createObsClient,
         reportFailure: ({ kind }) => failures.push(kind),
       },
@@ -61,8 +65,21 @@ describe("readObsScenes", () => {
     expect(failures).toEqual(["wrong-password"]);
   });
 
-  it("answers with the cause when no OBS has the name", async () => {
-    expect(await read("Lobby OBS")).toMatchObject({
+  it("answers with the scenes of the only OBS for a stale device name", async () => {
+    const mixer = { kind: "x32", name: "X32", host, port: 10023 } as const;
+
+    expect(await read("Lobby OBS", password, [mixer])).toEqual({
+      event: "obsScenes",
+      device: "Lobby OBS",
+      ok: true,
+      scenes: ["worship", "preach"],
+    });
+  });
+
+  it("answers with the cause when none of two OBS devices has the name", async () => {
+    const youthObs = { kind: "obs", name: "Youth OBS", host, port: obs.port, password } as const;
+
+    expect(await read("Lobby OBS", password, [youthObs])).toMatchObject({
       device: "Lobby OBS",
       ok: false,
       message: "The plugin has no OBS with the name Lobby OBS. Save the device again.",

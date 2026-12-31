@@ -30,8 +30,8 @@ function elapsedPacket(seconds: number): Buffer {
   return Buffer.concat([Buffer.from("/-stat/tape/etime\0\0\0,i\0\0"), value]);
 }
 
-function profile(port: number) {
-  return { kind: "x32", name: "X32", host: "127.0.0.1", port } as const;
+function profile(port: number, name = "X32") {
+  return { kind: "x32", name, host: "127.0.0.1", port } as const;
 }
 
 describe("createRecorderKeys", () => {
@@ -300,6 +300,7 @@ describe("createRecorderKeys", () => {
   });
 
   it("shows the alert on a press with no device or an unknown device", async () => {
+    await keys.setProfiles([profile(server.port), profile(server.port, "Monitor X32")]);
     const key = recordRecorderKey();
     await keys.press(key.port, { ...record, device: "" });
     await keys.press(key.port, { ...record, device: "Other X32" });

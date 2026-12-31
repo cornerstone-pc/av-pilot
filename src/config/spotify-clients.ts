@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { resolveDeviceName } from "../devices/device-name";
 import type { createSpotifyClient, spotifyProfileSchema } from "../devices/spotify";
 
 export type SpotifyProfile = z.infer<typeof spotifyProfileSchema>;
@@ -19,6 +20,7 @@ export function createSpotifyClients(openClient: (profile: SpotifyProfile) => Sp
         }),
       );
     },
-    get: (device: string): SpotifyClient | undefined => connections.get(device)?.client,
+    get: (device: string): SpotifyClient | undefined =>
+      connections.get(resolveDeviceName(device, [...connections.keys()]))?.client,
   };
 }

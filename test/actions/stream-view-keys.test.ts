@@ -259,6 +259,20 @@ describe("createStreamViewKeys", () => {
     expect(sceneDelayMs()).toBeLessThan(coverSeconds * 1000 + 80);
   });
 
+  it("shares the running move between a key with stale device names and the other keys", async () => {
+    const firstKey = recordCameraKey();
+    const first = keys.press(firstKey.port, { ...move, device: "Old OBS", camera: "Old camera" });
+    await delay(100);
+
+    expect(await press(move)).toEqual(["ok"]);
+    await first;
+    expect(firstKey.marks()).toEqual([]);
+    expect(shownScenes()).toEqual(["black", "preach"]);
+    expect(packets()).toEqual([recallPacket(3)]);
+    expect(moves).toMatchObject([{ camera, preset: 3 }]);
+    expect(failures).toEqual([]);
+  });
+
   it("shows the scene of a second press when the running move ends", async () => {
     await restartCamera({ moveMs: 700 });
     const first = keys.press(recordCameraKey().port, { ...move, coverSeconds: 3 });
@@ -365,6 +379,7 @@ describe("createStreamViewKeys", () => {
     ],
     ["a device with no profile", { ...outro, device: "Lobby OBS" }, { kind: "unknown-device" }],
   ])("shows the alert with %s", async (_case, settings, error) => {
+    keys.setProfiles([obsProfile(obs.port), obsProfile(obs.port, "Youth OBS")]);
     expect(await press(settings)).toEqual(["alert"]);
     expect(failures).toMatchObject([{ step: "scene", error }]);
     expect(shownScenes()).toEqual([]);

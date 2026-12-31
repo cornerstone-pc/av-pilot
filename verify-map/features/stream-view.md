@@ -19,6 +19,7 @@ A key sets the OBS scene and the camera shot in one step. When the camera must m
 - `obs-stopped` moves the camera and shows an alert when OBS is off.
 - `camera-stopped` shows the scene with no wait, and an alert, when the camera is off.
 - `scene-list` lists the scenes of OBS, shows the errors of the panel, and keeps a saved scene that OBS no longer has.
+- `stale-names` uses the only OBS and the only camera for a key that has their old names.
 - `multi-action` does the same as `move` on a press of a Multi Action.
 
 ## How to get to it (user POV)
@@ -49,6 +50,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- stream-
 - **OBS stopped.** Stop OBS, then press the key. Run `bun run verify -- stream-view/obs-stopped`. The camera gets `8101043f0203ff` in less than 1 second. The host gets `showAlert`, and the log shows `connection-failed`.
 - **Camera stopped.** Stop the camera, then press the key. Run `bun run verify -- stream-view/camera-stopped`. OBS shows `black`, then `preach` less than 500 ms later. The host gets `showAlert`, and the log shows `ECONNREFUSED`.
 - **Scene list.** Pick OBS. Save a wrong password for OBS, then the correct one. Type preset 90 and max cover time 11. Rename a scene in OBS and open the panel again. Then stop OBS and open the panel again. Run `bun run verify -- stream-view/scene-list`. The panel lists the scenes of the fake, the line under `Max cover time (s)`, and the two error lines. The saved scene shows as `preach (not in OBS)`. With OBS stopped, the panel shows the cause and keeps the saved scenes.
+- **Stale names.** Set up the key of `move`, then change the names of OBS and the camera. Open the panel again, press the key, and change the max cover time. Run `bun run verify -- stream-view/stale-names`. The panel shows the changed names and lists the scenes. The proof of the press is the same as for `move`. The key then holds the changed names.
 - **Multi Action.** Put the action in a Multi Action, with the fields of `move`, and press the Multi Action. Run `bun run verify -- stream-view/multi-action`. The proof is the same as for `move`.
 
 ## Gotchas

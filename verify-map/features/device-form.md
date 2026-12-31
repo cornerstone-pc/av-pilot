@@ -9,6 +9,7 @@ The Devices part of the settings panel adds, edits, and removes the X32 mixer, t
 - `bad-host` rejects a host that starts with `http://`, then saves the corrected host.
 - `duplicate-name` rejects a second device with the same name.
 - `edit` changes the name and the port of a device, and `Cancel` leaves the form.
+- `stale-name` uses the only X32 for a key that has the old name of the X32, until a second X32 exists.
 - `remove` removes a device, and its key shows an alert.
 - `test-connection` tests the saved address of a mixer and of a camera, and shows the result below the device.
 - `add-obs` adds an OBS device with a password, then changes its name and keeps the password.
@@ -31,6 +32,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- device-
 - **Bad host.** Save the host `http://127.0.0.1`. Run `bun run verify -- device-form/bad-host`. The form shows `Check the host: ...` and keeps the name. The plugin saves nothing. The corrected host then saves.
 - **Duplicate name.** Save a second X32 with the name of the first one. Run `bun run verify -- device-form/duplicate-name`. The form shows `Each device name must be unique`, and the list keeps one device.
 - **Edit.** Choose `Edit`, then `Cancel`. Choose `Edit` again, and change the name and the port. Run `bun run verify -- device-form/edit`. A key press then sends its packet to the second fake, and none to the first one.
+- **Stale name.** Set up a key, then change the name of its X32 and open the panel again. Press the key. Unmute the group at the console. Then add a second X32 and press the key. Run `bun run verify -- device-form/stale-name`. The `Device` dropdown shows only the changed name. The press mutes the group, and the key follows the console. With the second X32, the dropdown shows `Main X32 (no device profile)`, and the press gives `showAlert` and no write.
 - **Remove.** Choose `Remove`, then press the key of that device. Run `bun run verify -- device-form/remove`. The list and the global settings are empty. The host gets `showAlert`, and the fake gets no packet.
 - **Test connection.** Choose `Test connection` for an X32, a camera, and an X32 at a dead port. Run `bun run verify -- device-form/test-connection`. The first two lines show `Connected to ...`, and the third shows `Testing…`, then `No answer from ...`. The X32 gets no write, and the camera gets only a power inquiry.
 - **Add OBS.** Choose the type `OBS`, fill the name, the host, and the password, and choose `Save`. Then change the name. Run `bun run verify -- device-form/add-obs`. The password field has the type `password`. The list shows port 4455 and no password. The host holds the password in the global settings after each save.
@@ -39,7 +41,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- device-
 
 ## Gotchas
 
-- After a change of the name, a key keeps the old name. The volunteer must pick the device again.
+- After a change of the name, a key keeps the old name. The key uses the only device of its kind. With two or more devices of the kind, the volunteer must pick the device again.
 - The plugin connects to a camera only on a press of a key or of `Test connection`, so `add-camera` proves the save only. The feature `camera-presets` proves the connection.
 - The global settings hold the OBS password in plain text, so `host-messages.jsonl` shows the password of the fake.
 
