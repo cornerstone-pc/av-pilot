@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mic State</title>
+    <style>
+      body {
+        margin: 12px;
+        background: #2d2d2d;
+        color: #d8d8d8;
+        font: 12px sans-serif;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      select {
+        min-width: 0;
+        padding: 4px;
+        border: 0;
+        background: #3d3d3d;
+        color: inherit;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <label>
+      Device
+      <select id="device"></select>
+    </label>
+    <label>
+      Group 1
+      <select id="group-1">
+        <option value="keep">No change</option>
+        <option value="mute">Mute</option>
+        <option value="unmute">Unmute</option>
+      </select>
+    </label>
+    <label>
+      Group 2
+      <select id="group-2">
+        <option value="keep">No change</option>
+        <option value="mute">Mute</option>
+        <option value="unmute">Unmute</option>
+      </select>
+    </label>
+    <label>
+      Group 3
+      <select id="group-3">
+        <option value="keep">No change</option>
+        <option value="mute">Mute</option>
+        <option value="unmute">Unmute</option>
+      </select>
+    </label>
+    <label>
+      Group 4
+      <select id="group-4">
+        <option value="keep">No change</option>
+        <option value="mute">Mute</option>
+        <option value="unmute">Unmute</option>
+      </select>
+    </label>
+    <label>
+      Group 5
+      <select id="group-5">
+        <option value="keep">No change</option>
+        <option value="mute">Mute</option>
+        <option value="unmute">Unmute</option>
+      </select>
+    </label>
+    <label>
+      Group 6
+      <select id="group-6">
+        <option value="keep">No change</option>
+        <option value="mute">Mute</option>
+        <option value="unmute">Unmute</option>
+      </select>
+    </label>
+    <section id="devices"></section>
+    <script src="../bin/mic-state-panel.js"></script>
+  </body>
+</html>
