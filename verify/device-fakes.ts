@@ -7,6 +7,11 @@ import { playlists, scenes } from "./fakes";
 
 export type DeviceFake = { packetLog: () => object[]; stop: () => Promise<void> };
 
+type CameraOptions = Pick<
+  NonNullable<Parameters<typeof startPtzOpticsServer>[0]>,
+  "moveMs" | "completion" | "answersPosition"
+>;
+
 export type CameraFake = Awaited<ReturnType<typeof startCameraFake>>;
 
 export type ObsFake = Awaited<ReturnType<typeof startObsFake>>;
@@ -52,8 +57,8 @@ export async function startX32Fake() {
   };
 }
 
-export async function startCameraFake() {
-  const server = await startPtzOpticsServer();
+export async function startCameraFake(options?: CameraOptions) {
+  const server = await startPtzOpticsServer(options);
   let stopped: Promise<void> | undefined;
 
   return {
@@ -69,6 +74,11 @@ export async function startCameraFake() {
         .map((entry) =>
           entry.transport === "http" ? entry : { ...entry, raw: entry.raw.toString("hex") },
         ),
+    commands: (): string[] =>
+      server.log().flatMap((entry) => {
+        const isPositionInquiry = entry.command.kind.endsWith("-position-inquiry");
+        return entry.transport === "http" || isPositionInquiry ? [] : [entry.raw.toString("hex")];
+      }),
     stop: (): Promise<void> => (stopped ??= server.stop()),
   };
 }

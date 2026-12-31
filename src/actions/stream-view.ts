@@ -2,12 +2,26 @@ import streamDeck, { action, SingletonAction, type KeyDownEvent } from "@elgato/
 import { createObsClient } from "../devices/obs";
 import type { CameraClients } from "./camera-clients";
 import type { KeyPort } from "./camera-presets";
-import { createStreamViewKeys, type ObsProfile } from "./stream-view-keys";
+import { createStreamViewKeys, type MoveReport, type ObsProfile } from "./stream-view-keys";
 
 const logger = streamDeck.logger.createScope("Stream View");
 
 function logCommandFailure(error: unknown): void {
   logger.error("Stream Deck command failed", error);
+}
+
+function logMove(report: MoveReport): void {
+  const { camera, preset, cause, ackMs, completionMs, firstPositionChangeMs, endMs } = report;
+  const roundedMs = (ms: number | undefined) => (ms === undefined ? null : Math.round(ms));
+  logger.info("Camera move ended", {
+    camera,
+    preset,
+    cause,
+    ackMs: roundedMs(ackMs),
+    completionMs: roundedMs(completionMs),
+    firstPositionChangeMs: roundedMs(firstPositionChangeMs),
+    endMs: roundedMs(endMs),
+  });
 }
 
 function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
@@ -27,6 +41,7 @@ export class StreamViewAction extends SingletonAction {
       cameras,
       openObs: createObsClient,
       reportFailure: (failure) => logger.error("Stream View failed", failure),
+      reportMove: logMove,
     });
   }
 

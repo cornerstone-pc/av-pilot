@@ -96,7 +96,7 @@ connectKeyPanel({
       ? "Type a whole number from 0 to 89 for the preset."
       : "";
     coverSecondsErrorLine.textContent =
-      coverSeconds === undefined ? "Type a cover time from 0 to 10 seconds." : "";
+      coverSeconds === undefined ? "Type a max cover time from 0 to 10 seconds." : "";
     return device === "" || scene === "" || isPresetMissing || coverSeconds === undefined
       ? undefined
       : {

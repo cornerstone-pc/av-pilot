@@ -77,7 +77,7 @@ export async function openPanel({
   const presetField = page.getByRole("spinbutton", { name: "Preset", exact: true });
   const fadeField = (field: FadeField) =>
     page.getByRole("spinbutton", { name: field, exact: true });
-  const coverTimeField = page.getByRole("spinbutton", { name: "Cover time (s)", exact: true });
+  const coverTimeField = page.getByRole("spinbutton", { name: "Max cover time (s)", exact: true });
   const addressField = page.getByRole("textbox", { name: "Address", exact: true });
   const argumentType = (number: number) =>
     page.getByRole("combobox", { name: `Argument ${number} type`, exact: true });
@@ -112,6 +112,13 @@ export async function openPanel({
       await coverTimeField.press("Tab");
     },
     coverTimeError: (): Promise<string> => page.locator("#cover-seconds-error").innerText(),
+    showsCoverTimeLine: (): Promise<boolean> =>
+      page
+        .getByText(
+          "The stream leaves the cover scene as soon as the camera stops. This is the longest that it waits.",
+          { exact: true },
+        )
+        .isVisible(),
     obsError: (): Promise<string> => page.locator("#obs-error").innerText(),
     fadeValue: (field: FadeField): Promise<string> => fadeField(field).inputValue(),
     async typeFadeValue(field: FadeField, text: string): Promise<void> {
