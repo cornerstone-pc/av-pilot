@@ -7,20 +7,16 @@ import {
   type PlaybackDevice,
   type PlaybackDevicesRequest,
   type Playlist,
+  type PlaylistSong,
   type PlaylistSongsRequest,
   type PlaylistsRequest,
 } from "../config/spotify-messages";
 import { find } from "./find-element";
 import { connectKeyPanel } from "./key-panel";
 import { playbackDeviceOptions } from "./playback-device-options";
-import {
-  formatStartTime,
-  linkOf,
-  parseStartTime,
-  parseTrackLink,
-  startTimeError,
-} from "./playback-fields";
+import { formatStartTime, parseSongStartTime } from "./playback-fields";
 import { playlistOptions } from "./playlist-options";
+import { songOptions } from "./song-options";
 import { createSongRows } from "./song-rows";
 import { pluginMessageSchema } from "./stream-deck-messages";
 
@@ -32,18 +28,27 @@ const oneSongPart = find(document, "#one-song", HTMLElement);
 const randomSongPart = find(document, "#random-song", HTMLElement);
 const songsErrorLine = find(document, "#songs-error", HTMLElement);
 const songRows = createSongRows();
-const trackInput = find(document, "#track", HTMLInputElement);
-const trackErrorLine = find(document, "#track-error", HTMLElement);
+const trackSelect = find(document, "#track", HTMLSelectElement);
 const startTimeInput = find(document, "#start-time", HTMLInputElement);
 const startTimeErrorLine = find(document, "#start-time-error", HTMLElement);
 const playbackDeviceSelect = find(document, "#playback-device", HTMLSelectElement);
 let signedOutDevices: string[] = [];
+let playlistSongs: PlaylistSong[] = [];
 
 function showPlaylists(playlists: Playlist[], savedUri: string): void {
   playlistSelect.replaceChildren(
     ...playlistOptions(playlists, savedUri).map(({ value, label }) => new Option(label, value)),
   );
   playlistSelect.value = savedUri;
+}
+
+function showSongs(songs: PlaylistSong[], savedUri: string): void {
+  playlistSongs = songs;
+  trackSelect.replaceChildren(
+    ...songOptions(songs, savedUri).map(({ value, label }) => new Option(label, value)),
+  );
+  trackSelect.value = savedUri;
+  songRows.showSongs(songs);
 }
 
 function showPlaylistSignIn(): void {
@@ -69,13 +74,13 @@ function showSongChoice(): void {
 }
 
 function readOneSong() {
-  const trackUri = parseTrackLink(trackInput.value);
-  const positionMs = parseStartTime(startTimeInput.value);
-  trackErrorLine.textContent = trackUri === undefined ? "Paste the link of a Spotify track." : "";
-  startTimeErrorLine.textContent = positionMs === undefined ? startTimeError : "";
-  return trackUri === undefined || positionMs === undefined
+  const trackUri = trackSelect.value;
+  const durationMs = playlistSongs.find(({ uri }) => uri === trackUri)?.durationMs ?? Infinity;
+  const reading = parseSongStartTime(startTimeInput.value, durationMs);
+  startTimeErrorLine.textContent = reading.ok ? "" : reading.message;
+  return trackUri === "" || !reading.ok
     ? undefined
-    : { songChoice: "one-song", trackUri, positionMs };
+    : { songChoice: "one-song", trackUri, positionMs: reading.positionMs };
 }
 
 function readRandomSong() {
@@ -90,7 +95,7 @@ connectKeyPanel({
   fields: [
     playlistSelect,
     songChoiceSelect,
-    trackInput,
+    trackSelect,
     startTimeInput,
     songRows.list,
     playbackDeviceSelect,
@@ -114,7 +119,7 @@ connectKeyPanel({
     function requestSongs(): void {
       const device = deviceSelect.value;
       const playlistUri = playlistSelect.value;
-      if (!isRandomSong() || device === "" || playlistUri === "") {
+      if (device === "" || playlistUri === "") {
         return;
       }
       sendToPlugin({ event: "readSpotifyPlaylistSongs", device, playlistUri });
@@ -122,11 +127,13 @@ connectKeyPanel({
 
     songChoiceSelect.addEventListener("change", () => {
       showSongChoice();
-      requestSongs();
+      if (playlistSongs.length === 0) {
+        requestSongs();
+      }
     });
     playlistSelect.addEventListener("change", () => {
       songsErrorLine.textContent = "";
-      songRows.showSongs([]);
+      showSongs([], "");
       requestSongs();
     });
     deviceSelect.addEventListener("change", () => {
@@ -146,7 +153,7 @@ connectKeyPanel({
           .map(({ name }) => name);
         showPlaylistSignIn();
         requestDeviceLists();
-        if (songRows.isEmpty()) {
+        if (playlistSongs.length === 0) {
           requestSongs();
         }
       }
@@ -163,7 +170,7 @@ connectKeyPanel({
         const { songs } = songsReply.data;
         songsErrorLine.textContent =
           songs.length === 0 ? "Spotify gave no songs. Check the sign-in and the playlist." : "";
-        songRows.showSongs(songs);
+        showSongs(songs, trackSelect.value);
       }
       const reply = playbackDevicesMessageSchema.safeParse(payload);
       if (reply.success && reply.data.device === deviceSelect.value) {
@@ -182,7 +189,7 @@ connectKeyPanel({
       songChoiceSelect.value = "random-song";
       songRows.setStartTimes(saved.settings.startTimesMs);
     } else {
-      trackInput.value = linkOf(saved.settings.trackUri);
+      showSongs([], saved.settings.trackUri);
       startTimeInput.value = formatStartTime(saved.settings.positionMs);
     }
     showSongChoice();

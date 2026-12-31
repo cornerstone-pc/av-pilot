@@ -69,17 +69,12 @@
         <option value="random-song">Random song</option>
       </select>
     </label>
+    <p id="songs-error" role="alert"></p>
     <div id="one-song">
       <label>
-        Track link
-        <input
-          id="track"
-          placeholder="https://open.spotify.com/track/…"
-          autocomplete="off"
-          spellcheck="false"
-        />
+        Track
+        <select id="track"></select>
       </label>
-      <p id="track-error" role="alert"></p>
       <label>
         Start time
         <input id="start-time" placeholder="0:00" autocomplete="off" />
@@ -87,7 +82,6 @@
       <p id="start-time-error" role="alert"></p>
     </div>
     <div id="random-song" hidden>
-      <p id="songs-error" role="alert"></p>
       <template id="song-row">
         <div class="song">
           <label>

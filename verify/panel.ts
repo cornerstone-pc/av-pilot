@@ -31,6 +31,7 @@ type KeyField =
   | "Mode"
   | "Playlist"
   | "Song"
+  | "Track"
   | "Playback device"
   | "OBS"
   | "Scene"
@@ -39,18 +40,11 @@ type KeyField =
 
 type FadeField = "Level (dB)" | "Duration (s)";
 
-type SongField = "Track link" | "Start time";
-
 type SongPageButton = "Previous" | "Next";
 
 type ArgumentType = "None" | "Int" | "Float" | "Text";
 
 const actionLimitMs = 5000;
-
-const songErrorLines: Record<SongField, string> = {
-  "Track link": "#track-error",
-  "Start time": "#start-time-error",
-};
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
 
@@ -86,7 +80,7 @@ export async function openPanel({
     page.getByRole("combobox", { name: `Argument ${number} type`, exact: true });
   const argumentValue = (number: number) =>
     page.getByRole("textbox", { name: `Argument ${number} value`, exact: true });
-  const songField = (field: SongField) => page.getByRole("textbox", { name: field, exact: true });
+  const startTimeField = page.getByRole("textbox", { name: "Start time", exact: true });
   const songStartTime = (song: string) =>
     page.locator("#songs").getByRole("textbox", { name: song, exact: true });
   const songPages = page.locator("#song-pages");
@@ -98,6 +92,8 @@ export async function openPanel({
     problem: (): string | undefined => errors[0],
     selected: (field: KeyField): Promise<string> =>
       keyField(field).locator("option:checked").innerText(),
+    hasSelection: async (field: KeyField): Promise<boolean> =>
+      (await keyField(field).locator("option:checked").count()) > 0,
     async pick(field: KeyField, label: string): Promise<void> {
       await keyField(field).selectOption({ label });
     },
@@ -148,13 +144,12 @@ export async function openPanel({
     },
     argumentError: (number: number): Promise<string> =>
       page.locator(`#argument-${number}-error`).innerText(),
-    songText: (field: SongField): Promise<string> => songField(field).inputValue(),
-    async typeSongText(field: SongField, text: string): Promise<void> {
-      await songField(field).fill(text);
-      await songField(field).press("Tab");
+    startTime: (): Promise<string> => startTimeField.inputValue(),
+    async typeStartTime(text: string): Promise<void> {
+      await startTimeField.fill(text);
+      await startTimeField.press("Tab");
     },
-    songError: (field: SongField): Promise<string> =>
-      page.locator(songErrorLines[field]).innerText(),
+    startTimeError: (): Promise<string> => page.locator("#start-time-error").innerText(),
     playlistSignInLine: (): Promise<string> => page.locator("#playlist-sign-in").innerText(),
     listedSongs: (): Promise<string[]> =>
       page.locator("#songs [data-name]").filter({ visible: true }).allInnerTexts(),

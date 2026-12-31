@@ -1,22 +1,6 @@
-import { trackUri } from "../actions/play-at-timestamp-settings";
-
-export const startTimeError = "Type a start time such as 1:15, or leave it empty.";
+const startTimeError = "Type a start time such as 1:15, or leave it empty.";
 
 type StartTimeReading = { ok: true; positionMs: number } | { ok: false; message: string };
-
-export function parseTrackLink(text: string): string | undefined {
-  const uri = text
-    .trim()
-    .replace(
-      /^https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/(\w+)(?:\?\S*)?$/,
-      "spotify:track:$1",
-    );
-  return trackUri.safeParse(uri).data;
-}
-
-export function linkOf(uri: string): string {
-  return uri.replace("spotify:track:", "https://open.spotify.com/track/");
-}
 
 export function parseStartTime(text: string): number | undefined {
   const time = text.trim();
