@@ -1,6 +1,7 @@
 import { cameraPresetJourneys } from "./camera-presets";
 import { deviceFormJourneys } from "./device-form";
 import { fadeFaderJourneys } from "./fade-fader";
+import { micStateJourneys } from "./mic-state";
 import { muteChannelJourneys } from "./mute-channel";
 import { muteGroupJourneys } from "./mute-group";
 import { playAtTimestampJourneys } from "./play-at-timestamp";
@@ -22,4 +23,5 @@ export const features = [
   { name: "play-at-timestamp", journeys: playAtTimestampJourneys },
   { name: "play-pause", journeys: playPauseJourneys },
   { name: "stream-view", journeys: streamViewJourneys },
+  { name: "mic-state", journeys: micStateJourneys },
 ];

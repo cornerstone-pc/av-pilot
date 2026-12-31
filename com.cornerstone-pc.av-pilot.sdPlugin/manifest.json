@@ -157,6 +157,19 @@
           "Image": "imgs/actions/stream-view/key"
         }
       ]
+    },
+    {
+      "Name": "Mic State",
+      "UUID": "com.cornerstone-pc.av-pilot.mic-state",
+      "Icon": "imgs/actions/mic-state/icon",
+      "Tooltip": "Mutes or unmutes each mute group of the X32 in one press.",
+      "PropertyInspectorPath": "ui/mic-state.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/mic-state/key"
+        }
+      ]
     }
   ]
 }

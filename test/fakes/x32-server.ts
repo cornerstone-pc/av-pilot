@@ -19,6 +19,7 @@ type X32ServerOptions = {
   port?: number;
   now?: () => number;
   recorderTickMs?: number;
+  stuckAddress?: string;
   onPacket?: (packet: ReceivedPacket) => void;
 };
 
@@ -201,6 +202,7 @@ export async function startX32Server({
   port = 0,
   now = () => performance.now(),
   recorderTickMs = 1000,
+  stuckAddress,
   onPacket,
 }: X32ServerOptions = {}) {
   const socket = createSocket("udp4");
@@ -271,7 +273,8 @@ export async function startX32Server({
     receivedAtMs: number,
   ): void {
     const stored = parseParameter(address, args);
-    if (stored === null || (address === tapeStateAddress && isRecorderStuck)) {
+    const isStuck = address === stuckAddress || (address === tapeStateAddress && isRecorderStuck);
+    if (stored === null || isStuck) {
       return;
     }
     if (faderAddresses.has(address)) {

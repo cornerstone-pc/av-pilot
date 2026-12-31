@@ -36,6 +36,12 @@ type LogEntry =
   | { atMs: number; from: Client; to: "host"; message: IncomingMessage; raw: unknown }
   | { atMs: number; from: "host"; to: Client; raw: object };
 
+type DeckKey = {
+  name: ActionName;
+  address: { action: string; context: string; device: string };
+  settings: Json;
+};
+
 const deckId = "deck-1";
 
 const applicationInfo = JSON.stringify({
@@ -52,14 +58,22 @@ const applicationInfo = JSON.stringify({
   plugin: { uuid: manifest.UUID, version: manifest.Version },
 });
 
+function createKey(name: ActionName, context: string): DeckKey {
+  return {
+    name,
+    address: { action: actionId(name), context, device: deckId },
+    settings: {},
+  };
+}
+
 export type StreamDeckHost = ReturnType<typeof startStreamDeckHost>;
 
 export function startStreamDeckHost(
   firstAction: ActionName,
   { isInMultiAction = false }: { isInMultiAction?: boolean } = {},
 ) {
-  let action = firstAction;
-  let key = { action: actionId(action), context: "key-1", device: deckId };
+  let key = createKey(firstAction, "key-1");
+  let keys = [key];
   const placement = isInMultiAction
     ? { isInMultiAction }
     : { isInMultiAction, coordinates: { column: 0, row: 0 } };
@@ -67,7 +81,6 @@ export function startStreamDeckHost(
   const log: LogEntry[] = [];
   const clients = new Map<Client, Socket>();
   let globalSettings: Json = {};
-  let keySettings: Json = {};
   let problem: string | undefined;
 
   function send(to: Client, message: object): void {
@@ -81,9 +94,9 @@ export function startStreamDeckHost(
   function sendKeyEvent(event: string, details: object = {}): void {
     send("plugin", {
       event,
-      ...key,
+      ...key.address,
       payload: {
-        settings: keySettings,
+        settings: key.settings,
         controller: "Keypad",
         ...placement,
         state: 0,
@@ -91,6 +104,12 @@ export function startStreamDeckHost(
         ...details,
       },
     });
+  }
+
+  function addKey(name: ActionName): void {
+    key = createKey(name, `key-${name}`);
+    keys.push(key);
+    sendKeyEvent("willAppear");
   }
 
   function holdKey(): void {
@@ -110,7 +129,7 @@ export function startStreamDeckHost(
       case "registerPlugin":
         return;
       case "registerPropertyInspector":
-        send("plugin", { event: "propertyInspectorDidAppear", ...key });
+        send("plugin", { event: "propertyInspectorDidAppear", ...key.address });
         return;
       case "getGlobalSettings":
         send(from, {
@@ -127,14 +146,14 @@ export function startStreamDeckHost(
         });
         return;
       case "setSettings":
-        keySettings = message.payload;
+        key.settings = message.payload;
         sendKeyEvent("didReceiveSettings");
         return;
       case "sendToPlugin":
-        send("plugin", { ...message, action: key.action, context: key.context });
+        send("plugin", { ...message, action: key.address.action, context: key.address.context });
         return;
       case "sendToPropertyInspector":
-        send("panel", { ...message, action: key.action, context: key.context });
+        send("panel", { ...message, action: key.address.action, context: key.address.context });
         return;
       case "openUrl":
       case "setImage":
@@ -173,7 +192,7 @@ export function startStreamDeckHost(
         const client = clientOf(socket);
         clients.delete(client);
         if (client === "panel") {
-          send("plugin", { event: "propertyInspectorDidDisappear", ...key });
+          send("plugin", { event: "propertyInspectorDidDisappear", ...key.address });
         }
       },
     },
@@ -199,8 +218,8 @@ export function startStreamDeckHost(
       "registerPropertyInspector",
       applicationInfo,
       JSON.stringify({
-        ...key,
-        payload: { settings: keySettings, ...placement },
+        ...key.address,
+        payload: { settings: key.settings, ...placement },
       }),
     ],
     isConnected: (client: Client): boolean => clients.has(client),
@@ -211,14 +230,20 @@ export function startStreamDeckHost(
       log.slice(mark).flatMap((entry) => (entry.to === "host" ? [entry.message] : [])),
     atMsSince: (mark: number, event: IncomingMessage["event"]): number | undefined =>
       log.slice(mark).find((entry) => entry.to === "host" && entry.message.event === event)?.atMs,
-    action: (): ActionName => action,
+    action: (): ActionName => key.name,
     placeKey: (): void => sendKeyEvent("willAppear"),
     replaceKey(nextAction: ActionName): void {
       sendKeyEvent("willDisappear");
-      action = nextAction;
-      key = { action: actionId(action), context: `key-${action}`, device: deckId };
-      keySettings = {};
-      sendKeyEvent("willAppear");
+      keys = keys.filter((shownKey) => shownKey !== key);
+      addKey(nextAction);
+    },
+    addKey,
+    chooseKey(name: ActionName): void {
+      const chosen = keys.find((shownKey) => shownKey.name === name);
+      if (chosen === undefined) {
+        throw new Error(`The deck has no key ${name}`);
+      }
+      key = chosen;
     },
     holdKey,
     releaseKey,

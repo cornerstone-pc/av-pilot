@@ -38,6 +38,7 @@ test.each([
   ["Play at Timestamp", "play-at-timestamp", 2],
   ["Play or Pause", "play-pause", 2],
   ["Recorder", "recorder", 2],
+  ["Mic State", "mic-state", 2],
   ["Stream View", "stream-view", 2],
 ])("the %s action names images that have both image sizes", (_name, id, imageCount) => {
   const { Actions } = z
