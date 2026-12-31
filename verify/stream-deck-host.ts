@@ -13,9 +13,9 @@ const incomingSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("sendToPlugin"), payload: z.json() }),
   z.object({ event: z.literal("sendToPropertyInspector"), payload: z.json() }),
   z.object({
-    event: z.literal("setState"),
+    event: z.literal("setImage"),
     context: z.string(),
-    payload: z.object({ state: z.int() }),
+    payload: z.object({ image: z.string().optional() }),
   }),
   z.object({
     event: z.literal("setTitle"),
@@ -68,7 +68,6 @@ export function startStreamDeckHost(
   const clients = new Map<Client, Socket>();
   let globalSettings: Json = {};
   let keySettings: Json = {};
-  let keyState = 0;
   let problem: string | undefined;
 
   function send(to: Client, message: object): void {
@@ -87,7 +86,7 @@ export function startStreamDeckHost(
         settings: keySettings,
         controller: "Keypad",
         ...placement,
-        state: keyState,
+        state: 0,
         resources: {},
         ...details,
       },
@@ -137,10 +136,8 @@ export function startStreamDeckHost(
       case "sendToPropertyInspector":
         send("panel", { ...message, action: key.action, context: key.context });
         return;
-      case "setState":
-        keyState = message.payload.state;
-        return;
       case "openUrl":
+      case "setImage":
       case "setTitle":
       case "showAlert":
       case "showOk":
@@ -221,7 +218,6 @@ export function startStreamDeckHost(
       action = nextAction;
       key = { action: actionId(action), context: `key-${action}`, device: deckId };
       keySettings = {};
-      keyState = 0;
       sendKeyEvent("willAppear");
     },
     holdKey,

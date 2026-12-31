@@ -31,12 +31,13 @@ test.each([
 });
 
 test.each([
-  ["Channel Mute", "mute-channel", 3],
+  ["Group Mute", "mute-group", 2],
+  ["Channel Mute", "mute-channel", 2],
   ["Fade Fader", "fade-fader", 2],
   ["Raw OSC", "raw-osc", 2],
   ["Play at Timestamp", "play-at-timestamp", 2],
   ["Play or Pause", "play-pause", 2],
-  ["Recorder", "recorder", 3],
+  ["Recorder", "recorder", 2],
   ["Stream View", "stream-view", 2],
 ])("the %s action names images that have both image sizes", (_name, id, imageCount) => {
   const { Actions } = z
@@ -55,4 +56,15 @@ test.each([
 
   expect(images).toHaveLength(imageCount);
   expect(images.filter((image) => !hasBothImageSizes(image))).toEqual([]);
+});
+
+test.each([
+  ["mute-group", "live"],
+  ["mute-group", "muted"],
+  ["mute-channel", "live"],
+  ["mute-channel", "muted"],
+  ["recorder", "idle"],
+  ["recorder", "recording"],
+])("the action %s has both sizes of the image %s", (id, image) => {
+  expect(hasBothImageSizes(`imgs/actions/${id}/${image}`)).toBe(true);
 });

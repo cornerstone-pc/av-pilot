@@ -34,15 +34,9 @@
       "Tooltip": "Mutes, unmutes, or toggles a mute group of the X32.",
       "PropertyInspectorPath": "ui/mute-group.html",
       "Controllers": ["Keypad"],
-      "DisableAutomaticStates": true,
       "States": [
         {
-          "Name": "Live",
           "Image": "imgs/actions/mute-group/live"
-        },
-        {
-          "Name": "Muted",
-          "Image": "imgs/actions/mute-group/muted"
         }
       ]
     },
@@ -53,15 +47,9 @@
       "Tooltip": "Mutes, unmutes, or toggles a channel, an aux input, a bus, or Main LR of the X32.",
       "PropertyInspectorPath": "ui/mute-channel.html",
       "Controllers": ["Keypad"],
-      "DisableAutomaticStates": true,
       "States": [
         {
-          "Name": "Live",
           "Image": "imgs/actions/mute-channel/live"
-        },
-        {
-          "Name": "Muted",
-          "Image": "imgs/actions/mute-channel/muted"
         }
       ]
     },
@@ -98,16 +86,9 @@
       "Tooltip": "Starts, stops, or toggles the USB recorder of the X32.",
       "PropertyInspectorPath": "ui/recorder.html",
       "Controllers": ["Keypad"],
-      "DisableAutomaticStates": true,
       "States": [
         {
-          "Name": "Idle",
           "Image": "imgs/actions/recorder/idle",
-          "TitleAlignment": "bottom"
-        },
-        {
-          "Name": "Recording",
-          "Image": "imgs/actions/recorder/recording",
           "TitleAlignment": "bottom"
         }
       ]

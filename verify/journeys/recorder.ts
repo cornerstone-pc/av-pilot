@@ -11,13 +11,15 @@ import {
   changeAtConsole,
   configureKey,
   countSince,
-  lastState,
+  lastImage,
   pressToAlert,
+  restartToState,
+  stateImage,
+  waitForImage,
   x32Name,
 } from "./volunteer";
 
 type Mode = "Record" | "Stop" | "Toggle";
-type RecorderImage = 0 | 1;
 type SetUp = { x32: X32Fake; panel: Panel };
 
 const stopped = 0;
@@ -73,29 +75,29 @@ async function pressToTapeState(
   x32: X32Fake,
   state: typeof stopped | typeof recording,
 ): Promise<string> {
-  const image: RecorderImage = state === recording ? 1 : 0;
+  const image = stateImage(deck, state === recording ? 1 : 0);
   const mark = deck.mark();
   const firstPacket = x32.packetCount();
   deck.pressKey();
-  await waitUntil(`the host gets setState ${image}`, () => lastState(deck, mark) === image);
+  await waitForImage(deck, mark, image);
   assert.deepEqual(x32.writesSince(firstPacket), [tapePacket(state)], "The packets differ");
   assert.equal(x32.tapeState(), state, "The state of the recorder differs");
   assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
-  return `packet ${tapePacket(state)}, the recorder is in state ${state}, setState ${image}`;
+  return `packet ${tapePacket(state)}, the recorder is in state ${state}, setImage ${image}`;
 }
 
 async function pressToNoWrite({ deck }: Stage, x32: X32Fake): Promise<string> {
   const state = x32.tapeState();
-  const image: RecorderImage = state === recording ? 1 : 0;
+  const image = stateImage(deck, state === recording ? 1 : 0);
   const mark = deck.mark();
   const firstPacket = x32.packetCount();
   deck.pressKey();
-  await waitUntil(`the host gets setState ${image}`, () => lastState(deck, mark) === image);
+  await waitForImage(deck, mark, image);
   await delay(settleMs);
   assert.deepEqual(x32.writesSince(firstPacket), [], "The X32 got a write");
   assert.equal(x32.tapeState(), state, "The state of the recorder differs");
   assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
-  return `no write, the recorder stays in state ${state}, setState ${image}, and no alert`;
+  return `no write, the recorder stays in state ${state}, setImage ${image}, and no alert`;
 }
 
 async function pressToReason(
@@ -109,7 +111,7 @@ async function pressToReason(
   await waitUntil("the host gets showAlert", () => countSince(deck, mark, "showAlert") > 0);
   assert.deepEqual(x32.writesSince(firstPacket), writes, "The packets at the X32 differ");
   assert.equal(x32.tapeState(), stopped, "The recorder is not in state 0");
-  assert.equal(lastState(deck, mark), 0, "The key shows a recording");
+  assert.equal(lastImage(deck, mark), stateImage(deck, 0), "The key shows a recording");
   const findLine = async (): Promise<string | undefined> =>
     (await readPluginLog())
       .split("\n")
@@ -213,6 +215,15 @@ export const recorderJourneys: Journey[] = [
         });
         return "the host got setTitle with no title";
       });
+    },
+  },
+  {
+    id: "restart",
+    action: "recorder",
+    async run(stage) {
+      const { x32 } = await setUpKey(stage, "Record");
+      await changeRecorder(stage, x32, ["Start a recording at the console", recording]);
+      await stage.step("Start the plugin again", () => restartToState(stage, 1));
     },
   },
   {

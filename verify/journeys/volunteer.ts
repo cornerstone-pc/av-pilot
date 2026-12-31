@@ -28,11 +28,25 @@ export function countSince(deck: StreamDeckHost, mark: number, event: string): n
   return deck.receivedSince(mark).filter((message) => message.event === event).length;
 }
 
-export function lastState(deck: StreamDeckHost, mark: number): number | undefined {
+export function stateImage(deck: StreamDeckHost, state: 0 | 1): string {
+  const action = deck.action();
+  const [offImage, onImage] = action === "recorder" ? ["idle", "recording"] : ["live", "muted"];
+  return `imgs/actions/${action}/${state === 1 ? onImage : offImage}.png`;
+}
+
+export function lastImage(deck: StreamDeckHost, mark: number): string | undefined {
   return deck
     .receivedSince(mark)
-    .flatMap((message) => (message.event === "setState" ? [message.payload.state] : []))
+    .flatMap((message) => (message.event === "setImage" ? [message.payload.image] : []))
     .at(-1);
+}
+
+export async function waitForImage(
+  deck: StreamDeckHost,
+  mark: number,
+  image: string,
+): Promise<void> {
+  await waitUntil(`the host gets setImage ${image}`, () => lastImage(deck, mark) === image);
 }
 
 export async function addX32(panel: Panel, name: string, port: number): Promise<string> {
@@ -50,7 +64,7 @@ async function pickField(
   deck: StreamDeckHost,
   panel: Panel,
   [field, label]: ["Device" | "Group" | "Strip" | "Mode", string],
-  answer: "setState" | "showAlert",
+  answer: "setImage" | "showAlert",
 ): Promise<void> {
   if ((await panel.selected(field)) === label) {
     return;
@@ -67,7 +81,7 @@ export async function configureKey(
   { deck }: Stage,
   panel: Panel,
   choice: KeyChoice,
-  answer: "setState" | "showAlert" = "setState",
+  answer: "setImage" | "showAlert" = "setImage",
 ): Promise<string> {
   await pickField(deck, panel, ["Device", choice.device], answer);
   if ("strip" in choice) {
@@ -87,26 +101,39 @@ export async function changeAtConsole(
   { packet, state }: { packet: string; state: MuteState },
 ): Promise<string> {
   await waitUntil("the plugin subscribes to the X32", x32.hasSubscriber);
+  const image = stateImage(deck, state);
   const mark = deck.mark();
   const console = await openUdpClient(x32.port);
   console.send(Buffer.from(packet, "hex"));
-  await waitUntil(`the host gets setState ${state}`, () => lastState(deck, mark) === state);
+  await waitForImage(deck, mark, image);
   await console.close();
-  return `the host got setState ${state} with no key press`;
+  return `the host got setImage ${image} with no key press`;
+}
+
+export async function restartToState(
+  { deck, restartPlugin }: Stage,
+  state: 0 | 1,
+): Promise<string> {
+  const image = stateImage(deck, state);
+  const mark = deck.mark();
+  const proof = await restartPlugin();
+  await waitForImage(deck, mark, image);
+  return `${proof}, and the host got setImage ${image} with no key press`;
 }
 
 export async function pressToMuteState(
   { deck, x32, state }: KeyPress,
   { name, packet, isMuted }: MuteTarget,
 ): Promise<string> {
+  const image = stateImage(deck, state);
   const mark = deck.mark();
   const firstPacket = x32.packetCount();
   deck.pressKey();
-  await waitUntil(`the host gets setState ${state}`, () => lastState(deck, mark) === state);
+  await waitForImage(deck, mark, image);
   assert.deepEqual(x32.writesSince(firstPacket), [packet], "The packets at the X32 differ");
   assert.equal(isMuted(), state === 1, `The state of ${name} at the X32 differs`);
   assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
-  return `packet ${packet}, ${name} is ${state === 1 ? "muted" : "live"}, setState ${state}`;
+  return `packet ${packet}, ${name} is ${state === 1 ? "muted" : "live"}, setImage ${image}`;
 }
 
 export async function pressToState({
@@ -124,6 +151,6 @@ export async function pressToAlert(deck: StreamDeckHost): Promise<string> {
   const mark = deck.mark();
   deck.pressKey();
   await waitUntil("the host gets showAlert", () => countSince(deck, mark, "showAlert") > 0);
-  assert.equal(lastState(deck, mark), undefined, "The key changes its state");
-  return "showAlert, and no setState";
+  assert.equal(lastImage(deck, mark), undefined, "The key changes its image");
+  return "showAlert, and no setImage";
 }
