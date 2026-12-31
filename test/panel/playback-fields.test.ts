@@ -3,8 +3,8 @@ import {
   formatStartTime,
   linkOf,
   parseSongStartTime,
-  parseSpotifyLink,
   parseStartTime,
+  parseTrackLink,
 } from "../../src/panel/playback-fields";
 
 const playlistId = "OfferingPlaylist000001";
@@ -12,43 +12,36 @@ const trackId = "OfferingSong0000000002";
 const playlistUri = `spotify:playlist:${playlistId}`;
 const trackUri = `spotify:track:${trackId}`;
 
-describe("parseSpotifyLink", () => {
+describe("parseTrackLink", () => {
   it.each([
-    ["playlist", `https://open.spotify.com/playlist/${playlistId}`, playlistUri],
-    ["playlist", `https://open.spotify.com/playlist/${playlistId}?si=abc&pt=1`, playlistUri],
-    ["playlist", `https://open.spotify.com/intl-de/playlist/${playlistId}`, playlistUri],
-    ["playlist", ` ${playlistUri} `, playlistUri],
-    ["track", `https://open.spotify.com/track/${trackId}`, trackUri],
-    ["track", `https://open.spotify.com/intl-de/track/${trackId}?si=abc`, trackUri],
-    ["track", trackUri, trackUri],
-  ] as const)("reads a %s from %j", (kind, text, uri) => {
-    expect(parseSpotifyLink(kind, text)).toBe(uri);
+    `https://open.spotify.com/track/${trackId}`,
+    `https://open.spotify.com/track/${trackId}?si=abc&pt=1`,
+    `https://open.spotify.com/intl-de/track/${trackId}?si=abc`,
+    ` ${trackUri} `,
+  ])("reads a track from %j", (text) => {
+    expect(parseTrackLink(text)).toBe(trackUri);
   });
 
   it.each([
-    ["playlist", ""],
-    ["playlist", "Offering"],
-    ["playlist", playlistId],
-    ["playlist", trackUri],
-    ["playlist", `https://open.spotify.com/track/${trackId}`],
-    ["playlist", `https://open.spotify.com/playlist/${playlistId.slice(1)}`],
-    ["playlist", `https://open.spotify.com/playlist/${playlistId}/other`],
-    ["playlist", `https://example.com/playlist/${playlistId}`],
-    ["playlist", `http://open.spotify.com/playlist/${playlistId}`],
-    ["playlist", `${playlistUri}?si=abc`],
-    ["track", playlistUri],
-    ["track", `https://open.spotify.com/album/${trackId}`],
-  ] as const)("rejects as a %s the text %j", (kind, text) => {
-    expect(parseSpotifyLink(kind, text)).toBeUndefined();
+    "",
+    "Offering",
+    trackId,
+    playlistUri,
+    `https://open.spotify.com/playlist/${playlistId}`,
+    `https://open.spotify.com/album/${trackId}`,
+    `https://open.spotify.com/track/${trackId.slice(1)}`,
+    `https://open.spotify.com/track/${trackId}/other`,
+    `https://example.com/track/${trackId}`,
+    `http://open.spotify.com/track/${trackId}`,
+    `${trackUri}?si=abc`,
+  ])("rejects the text %j", (text) => {
+    expect(parseTrackLink(text)).toBeUndefined();
   });
 });
 
 describe("linkOf", () => {
-  it.each([
-    [playlistUri, `https://open.spotify.com/playlist/${playlistId}`],
-    [trackUri, `https://open.spotify.com/track/${trackId}`],
-  ])("shows %s as a link", (uri, link) => {
-    expect(linkOf(uri)).toBe(link);
+  it("shows a track as a link", () => {
+    expect(linkOf(trackUri)).toBe(`https://open.spotify.com/track/${trackId}`);
   });
 });
 

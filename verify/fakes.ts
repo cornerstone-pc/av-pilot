@@ -42,6 +42,7 @@ export const scenes = [
 export const playlists = [
   {
     id: "OfferingPlaylist000001",
+    name: "Offering Playlist",
     tracks: [
       { uri: "spotify:track:OfferingSong0000000001", name: "Offering Song 1", durationMs: 240_000 },
       { uri: "spotify:track:OfferingSong0000000002", name: "Offering Song 2", durationMs: 180_000 },
@@ -50,9 +51,17 @@ export const playlists = [
   },
   {
     id: "GreetingPlaylist000001",
+    name: "Greeting Playlist",
     tracks: [
       { uri: "spotify:track:GreetingSong0000000001", name: "Greeting Song 1", durationMs: 200_000 },
       { uri: "spotify:track:GreetingSong0000000002", name: "Greeting Song 2", durationMs: 220_000 },
+    ],
+  },
+  {
+    id: "ClosingPlaylist0000001",
+    name: "Closing Playlist",
+    tracks: [
+      { uri: "spotify:track:ClosingSong00000000001", name: "Closing Song 1", durationMs: 230_000 },
     ],
   },
 ];

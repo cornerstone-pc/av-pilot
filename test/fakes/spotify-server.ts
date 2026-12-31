@@ -7,7 +7,7 @@ import { boundPort } from "./ptzoptics-server";
 
 type Track = { uri: string; name: string; durationMs: number };
 
-type Playlist = { id: string; tracks: Track[] };
+type Playlist = { id: string; name: string; tracks: Track[]; isFollowed?: boolean };
 
 type Device = { id: string | null; name: string; isActive: boolean };
 
@@ -335,6 +335,19 @@ export async function startSpotifyServer({
     return { status: 200, body: { total: playlist.tracks.length, items } };
   }
 
+  function listFollowedPlaylists(query: URLSearchParams): Reply {
+    const page = pageQuerySchema.safeParse(Object.fromEntries(query));
+    if (!page.success) {
+      return apiError(400, "Invalid limit or offset");
+    }
+    const followed = playlists.filter(({ isFollowed = true }) => isFollowed);
+    const { limit, offset } = page.data;
+    const items = followed
+      .slice(offset, offset + limit)
+      .map(({ id, name }) => ({ id, name, uri: `spotify:playlist:${id}` }));
+    return { status: 200, body: { total: followed.length, items } };
+  }
+
   function answerApiRequest(route: string, query: URLSearchParams, body: string): Reply {
     const deviceId = query.get("device_id");
     switch (route) {
@@ -346,6 +359,8 @@ export async function startSpotifyServer({
         return describePlayer();
       case "GET /v1/me/player/devices":
         return { status: 200, body: { devices: conditions.devices.map(encodeDevice) } };
+      case "GET /v1/me/playlists":
+        return listFollowedPlaylists(query);
       default: {
         const playlistRoute = /^GET \/v1\/playlists\/([^/]+)\/items$/.exec(route);
         return playlistRoute === null ? notFound : listPlaylistItems(playlistRoute[1], query);
@@ -414,7 +429,12 @@ export async function startSpotifyServer({
       conditions = { ...conditions, ...changes };
     },
     setPlaylistTracks(playlistId: string, tracks: Track[]): void {
-      playlists = [...playlists.filter(({ id }) => id !== playlistId), { id: playlistId, tracks }];
+      playlists = playlists.map((playlist) =>
+        playlist.id === playlistId ? { ...playlist, tracks } : playlist,
+      );
+    },
+    setPlaylists(next: Playlist[]): void {
+      playlists = next;
     },
     setPlayback(next: Playback | null): void {
       playback = next;

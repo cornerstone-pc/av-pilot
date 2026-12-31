@@ -29,6 +29,7 @@ type KeyField =
   | "Group in use"
   | "Strip"
   | "Mode"
+  | "Playlist"
   | "Song"
   | "Playback device"
   | "OBS"
@@ -38,7 +39,7 @@ type KeyField =
 
 type FadeField = "Level (dB)" | "Duration (s)";
 
-type SongField = "Playlist link" | "Track link" | "Start time";
+type SongField = "Track link" | "Start time";
 
 type SongPageButton = "Previous" | "Next";
 
@@ -47,7 +48,6 @@ type ArgumentType = "None" | "Int" | "Float" | "Text";
 const actionLimitMs = 5000;
 
 const songErrorLines: Record<SongField, string> = {
-  "Playlist link": "#playlist-error",
   "Track link": "#track-error",
   "Start time": "#start-time-error",
 };
@@ -155,8 +155,7 @@ export async function openPanel({
     },
     songError: (field: SongField): Promise<string> =>
       page.locator(songErrorLines[field]).innerText(),
-    loadSongs: (): Promise<void> =>
-      page.getByRole("button", { name: "Load songs", exact: true }).click(),
+    playlistSignInLine: (): Promise<string> => page.locator("#playlist-sign-in").innerText(),
     listedSongs: (): Promise<string[]> =>
       page.locator("#songs [data-name]").filter({ visible: true }).allInnerTexts(),
     showsSongPages: (): Promise<boolean> => songPages.isVisible(),

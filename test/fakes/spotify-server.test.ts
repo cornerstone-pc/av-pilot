@@ -104,7 +104,10 @@ describe("startSpotifyServer", () => {
     verifier = randomBytes(48).toString("base64url");
     server = await startSpotifyServer({
       now: () => clockMs,
-      playlists: [{ id: "offering", tracks: [firstSong, secondSong] }],
+      playlists: [
+        { id: "offering", name: "Offering", tracks: [firstSong, secondSong] },
+        { id: "greeting", name: "Greeting", tracks: [] },
+      ],
       conditions: { devices: [boothMac, lobbyMac] },
     });
   });
@@ -425,7 +428,7 @@ describe("startSpotifyServer", () => {
       }));
       const paged = await startSpotifyServer({
         now: () => clockMs,
-        playlists: [{ id: "long", tracks }],
+        playlists: [{ id: "long", name: "Long", tracks }],
       });
       await server.stop();
       server = paged;
@@ -443,14 +446,40 @@ describe("startSpotifyServer", () => {
       });
     });
 
-    it.each(["limit=51", "limit=0", "offset=-1"])(
-      "answers 400 to a page with %s",
-      async (query) => {
-        expect((await callApi(token, "GET", `/playlists/offering/items?${query}`)).status).toBe(
-          400,
-        );
-      },
-    );
+    it("lists the followed playlists by page, in their order", async () => {
+      const playlists = Array.from({ length: 30 }, (_, index) => ({
+        id: `${index}`,
+        name: `Playlist ${index}`,
+        tracks: [],
+        isFollowed: index !== 0,
+      }));
+      server.setPlaylists(playlists);
+      server.setPlaylistTracks("28", [firstSong]);
+
+      const first = await callApi(token, "GET", "/me/playlists");
+      const last = await callApi(token, "GET", "/me/playlists?limit=50&offset=27");
+
+      expect(first.status).toBe(200);
+      expect(await first.json()).toMatchObject({
+        total: 29,
+        items: { length: 20, 0: { id: "1" } },
+      });
+      expect(await last.json()).toEqual({
+        total: 29,
+        items: [
+          { id: "28", name: "Playlist 28", uri: "spotify:playlist:28" },
+          { id: "29", name: "Playlist 29", uri: "spotify:playlist:29" },
+        ],
+      });
+    });
+
+    it.each(
+      ["/playlists/offering/items", "/me/playlists"].flatMap((path) =>
+        ["limit=51", "limit=0", "offset=-1"].map((query) => `${path}?${query}`),
+      ),
+    )("answers 400 to the page %s", async (path) => {
+      expect((await callApi(token, "GET", path)).status).toBe(400);
+    });
 
     it.each(["/playlists/other/items", "/me/other"])("answers 404 to %s", async (path) => {
       expect((await callApi(token, "GET", path)).status).toBe(404);

@@ -85,7 +85,9 @@ describe("createPlayAtTimestampKeys", () => {
     failures = [];
     signedOutReports = 0;
     server = await startSpotifyServer({
-      playlists: [{ id: "OfferingPlaylist000001", tracks: [firstSong, secondSong] }],
+      playlists: [
+        { id: "OfferingPlaylist000001", name: "Offering", tracks: [firstSong, secondSong] },
+      ],
       conditions: { devices: [boothMac, lobbyMac] },
     });
     spotify = openSpotifyClients(server.url);

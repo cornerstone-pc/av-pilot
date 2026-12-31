@@ -13,6 +13,8 @@ type SpotifyClientOptions = {
 
 type Song = { uri: string; name: string; durationMs: number };
 
+type Playlist = { uri: string; name: string };
+
 type Device = { id: string | null; name: string; isActive: boolean };
 
 type Playback = {
@@ -39,7 +41,7 @@ type ReadResult<Value> = { ok: true; value: Value } | Failure;
 
 type CommandResult = { ok: true } | Failure;
 
-const songsPerPage = 50;
+const itemsPerPage = 50;
 
 const refusalSchema = z.object({ error: z.object({ reason: z.string() }) });
 
@@ -70,9 +72,18 @@ const playbackSchema = z
   }))
   .optional();
 
+const songPageSchema = z.object({
+  total: z.int().nonnegative(),
+  items: z
+    .array(z.object({ item: songSchema.nullable() }))
+    .transform((entries) => entries.flatMap(({ item }) => item ?? [])),
+});
+
 const playlistPageSchema = z.object({
   total: z.int().nonnegative(),
-  items: z.array(z.object({ item: songSchema.nullable() })),
+  items: z
+    .array(z.object({ uri: z.string(), name: z.string() }).nullable())
+    .transform((entries) => entries.flatMap((playlist) => playlist ?? [])),
 });
 
 function isSuccess(status: number): boolean {
@@ -172,27 +183,24 @@ export function createSpotifyClient({
     return { ok: false, error: error.kind === "not-found" ? { kind: "no-active-device" } : error };
   }
 
-  async function listPlaylistSongs(
-    playlistId: string,
-    maxSongs = Infinity,
-  ): Promise<ReadResult<Song[]>> {
-    const path = `/playlists/${encodeURIComponent(playlistId)}/items`;
-    const songs: Song[] = [];
+  async function readPages<Item>(
+    path: string,
+    pageSchema: z.ZodType<{ total: number; items: Item[] }>,
+    maxItems: number,
+  ): Promise<ReadResult<Item[]>> {
+    const items: Item[] = [];
     let offset = 0;
     let total = 0;
     do {
-      const page = await readApi(
-        `${path}?limit=${songsPerPage}&offset=${offset}`,
-        playlistPageSchema,
-      );
+      const page = await readApi(`${path}?limit=${itemsPerPage}&offset=${offset}`, pageSchema);
       if (!page.ok) {
         return page;
       }
-      songs.push(...page.value.items.flatMap(({ item }) => item ?? []));
-      offset += songsPerPage;
+      items.push(...page.value.items);
+      offset += itemsPerPage;
       total = page.value.total;
-    } while (offset < Math.min(total, maxSongs));
-    return { ok: true, value: songs };
+    } while (offset < Math.min(total, maxItems));
+    return { ok: true, value: items };
   }
 
   return {
@@ -212,6 +220,9 @@ export function createSpotifyClient({
       const reply = await readApi("/me/player/devices", devicesSchema);
       return reply.ok ? { ok: true, value: reply.value.devices } : reply;
     },
-    listPlaylistSongs,
+    listPlaylists: (maxPlaylists = Infinity): Promise<ReadResult<Playlist[]>> =>
+      readPages("/me/playlists", playlistPageSchema, maxPlaylists),
+    listPlaylistSongs: (playlistId: string, maxSongs = Infinity): Promise<ReadResult<Song[]>> =>
+      readPages(`/playlists/${encodeURIComponent(playlistId)}/items`, songPageSchema, maxSongs),
   };
 }

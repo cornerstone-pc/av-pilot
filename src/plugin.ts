@@ -25,12 +25,15 @@ import { readSpotifyHosts } from "./config/spotify-hosts";
 import {
   playbackDevicesRequestSchema,
   playlistSongsRequestSchema,
+  playlistsRequestSchema,
   spotifyRequestSchema,
   type PlaybackDevicesRequest,
   type PlaylistSongsRequest,
+  type PlaylistsRequest,
 } from "./config/spotify-messages";
 import { readPlaybackDevices } from "./config/spotify-playback-devices";
 import { readPlaylistSongs } from "./config/spotify-playlist-songs";
+import { readPlaylists } from "./config/spotify-playlists";
 import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
@@ -159,6 +162,15 @@ async function sendPlaybackDevices(request: PlaybackDevicesRequest): Promise<voi
   );
 }
 
+async function sendPlaylists(request: PlaylistsRequest): Promise<void> {
+  await streamDeck.ui.sendToPropertyInspector(
+    await readPlaylists(request, {
+      clients: spotifyClients,
+      reportFailure: (error) => spotifyLogger.error("Playlists not listed", error),
+    }),
+  );
+}
+
 async function sendPlaylistSongs(request: PlaylistSongsRequest): Promise<void> {
   await streamDeck.ui.sendToPropertyInspector(
     await readPlaylistSongs(request, {
@@ -171,6 +183,7 @@ async function sendPlaylistSongs(request: PlaylistSongsRequest): Promise<void> {
 streamDeck.ui.onSendToPlugin(({ payload }) => {
   const request = spotifyRequestSchema.safeParse(payload);
   const devicesRequest = playbackDevicesRequestSchema.safeParse(payload);
+  const playlistsRequest = playlistsRequestSchema.safeParse(payload);
   const songsRequest = playlistSongsRequestSchema.safeParse(payload);
   const scenesRequest = obsScenesRequestSchema.safeParse(payload);
   const connectionRequest = testConnectionRequestSchema.safeParse(payload);
@@ -178,6 +191,8 @@ streamDeck.ui.onSendToPlugin(({ payload }) => {
     void spotifySignIn.answer(request.data).catch(logPanelFailure);
   } else if (devicesRequest.success) {
     void sendPlaybackDevices(devicesRequest.data).catch(logPanelFailure);
+  } else if (playlistsRequest.success) {
+    void sendPlaylists(playlistsRequest.data).catch(logPanelFailure);
   } else if (songsRequest.success) {
     void sendPlaylistSongs(songsRequest.data).catch(logPanelFailure);
   } else if (scenesRequest.success) {

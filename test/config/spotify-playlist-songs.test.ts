@@ -30,6 +30,7 @@ describe("readPlaylistSongs", () => {
       playlists: [
         {
           id: "OfferingPlaylist000001",
+          name: "Offering",
           tracks: [
             firstSong,
             { uri: "spotify:episode:talk", name: "Talk", durationMs: 900_000 },
@@ -38,7 +39,7 @@ describe("readPlaylistSongs", () => {
             firstSong,
           ],
         },
-        { id: "many", tracks: manySongs },
+        { id: "many", name: "Many", tracks: manySongs },
       ],
     });
     spotify = openSpotifyClients(server.url);

@@ -31,11 +31,6 @@
         color: inherit;
         font: inherit;
       }
-      #load-songs {
-        margin-bottom: 8px;
-        padding: 4px 8px;
-        cursor: pointer;
-      }
       #song-pages:not([hidden]) {
         display: flex;
         justify-content: space-between;
@@ -50,7 +45,7 @@
         opacity: 0.5;
         cursor: default;
       }
-      #load-songs + [role="alert"],
+      #songs-error,
       label + [role="alert"] {
         margin: 0 0 8px;
         color: #ff8a80;
@@ -63,15 +58,10 @@
       <select id="device"></select>
     </label>
     <label>
-      Playlist link
-      <input
-        id="playlist"
-        placeholder="https://open.spotify.com/playlist/…"
-        autocomplete="off"
-        spellcheck="false"
-      />
+      Playlist
+      <select id="playlist"></select>
     </label>
-    <p id="playlist-error" role="alert"></p>
+    <p id="playlist-sign-in" role="alert"></p>
     <label>
       Song
       <select id="song-choice">
@@ -97,7 +87,6 @@
       <p id="start-time-error" role="alert"></p>
     </div>
     <div id="random-song" hidden>
-      <button type="button" id="load-songs">Load songs</button>
       <p id="songs-error" role="alert"></p>
       <template id="song-row">
         <div class="song">

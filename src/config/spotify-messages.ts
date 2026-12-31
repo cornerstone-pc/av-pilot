@@ -30,6 +30,19 @@ export const playbackDevicesMessageSchema = z.object({
   playbackDevices: z.array(playbackDeviceSchema),
 });
 
+export const playlistsRequestSchema = z.object({
+  event: z.literal("readSpotifyPlaylists"),
+  device: z.string(),
+});
+
+const playlistSchema = z.object({ uri: z.string(), name: z.string() });
+
+export const playlistsMessageSchema = z.object({
+  event: z.literal("spotifyPlaylists"),
+  device: z.string(),
+  playlists: z.array(playlistSchema),
+});
+
 export const playlistSongsRequestSchema = z.object({
   event: z.literal("readSpotifyPlaylistSongs"),
   device: z.string(),
@@ -51,6 +64,9 @@ export type SpotifyStatusMessage = z.infer<typeof spotifyStatusMessageSchema>;
 export type PlaybackDevicesRequest = z.infer<typeof playbackDevicesRequestSchema>;
 export type PlaybackDevice = z.infer<typeof playbackDeviceSchema>;
 export type PlaybackDevicesMessage = z.infer<typeof playbackDevicesMessageSchema>;
+export type PlaylistsRequest = z.infer<typeof playlistsRequestSchema>;
+export type Playlist = z.infer<typeof playlistSchema>;
+export type PlaylistsMessage = z.infer<typeof playlistsMessageSchema>;
 export type PlaylistSongsRequest = z.infer<typeof playlistSongsRequestSchema>;
 export type PlaylistSong = z.infer<typeof playlistSongSchema>;
 export type PlaylistSongsMessage = z.infer<typeof playlistSongsMessageSchema>;
