@@ -1,6 +1,6 @@
 import { parseStreamViewSettings } from "../actions/stream-view-settings";
 import { saveDevicesReplySchema } from "../config/device-messages";
-import { obsScenesMessageSchema, type ObsScenesRequest } from "../config/obs-messages";
+import { obsScenesMessageSchema } from "../config/obs-messages";
 import { find } from "./find-element";
 import { connectKeyPanel } from "./key-panel";
 import { parseCoverSeconds } from "./cover-seconds-field";
@@ -39,7 +39,7 @@ connectKeyPanel({
     },
   },
   fields: [sceneSelect, presetInput, coverSceneSelect, coverSecondsInput],
-  connectFields(socket, sender) {
+  connectFields(socket, sendToPlugin) {
     let requestedDevice = "";
 
     function requestScenes(): void {
@@ -47,8 +47,7 @@ connectKeyPanel({
         return;
       }
       requestedDevice = obsSelect.value;
-      const payload: ObsScenesRequest = { event: "readObsScenes", device: requestedDevice };
-      socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
+      sendToPlugin({ event: "readObsScenes", device: requestedDevice });
     }
 
     obsSelect.addEventListener("change", () => {

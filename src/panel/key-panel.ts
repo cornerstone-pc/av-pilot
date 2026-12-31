@@ -7,6 +7,7 @@ import {
 } from "./device-options";
 import { connectDevicesSection } from "./devices-section";
 import { find } from "./find-element";
+import { createPluginSender, type PanelSocket, type SendToPlugin } from "./plugin-sender";
 import { showOptions } from "./show-options";
 import { globalSettingsMessageSchema } from "./stream-deck-messages";
 
@@ -26,7 +27,7 @@ type KeyPanelOptions = {
   deviceKind: DeviceKind;
   optionalDevice?: OptionalDeviceField;
   fields: HTMLElement[];
-  connectFields?: (socket: WebSocket, sender: { action: string; context: string }) => void;
+  connectFields?: (socket: PanelSocket, sendToPlugin: SendToPlugin) => void;
   showKey: (key: { action: string; settings: unknown }) => string;
   readSettings: (device: string) => object | undefined;
 };
@@ -73,13 +74,14 @@ export function connectKeyPanel({
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
     const send = (message: object): void => socket.send(JSON.stringify(message));
+    const sendToPlugin = createPluginSender(socket, { action, context: uuid });
 
     socket.addEventListener("open", () => {
       send({ event: registerEvent, uuid });
       send({ event: "getGlobalSettings", context: uuid });
     });
-    connectDevicesSection(socket, { action, context: uuid });
-    connectFields?.(socket, { action, context: uuid });
+    connectDevicesSection(socket, sendToPlugin);
+    connectFields?.(socket, sendToPlugin);
 
     socket.addEventListener("message", ({ data }) => {
       const message = globalSettingsMessageSchema.safeParse(JSON.parse(data));

@@ -19,6 +19,7 @@ const panelRequestSchema = z.discriminatedUnion("event", [
 ]);
 const namedEventSchema = z.object({ event: z.string() });
 
+export type SentPanelRequest = z.input<typeof panelRequestSchema>;
 type PanelRequest = z.infer<typeof panelRequestSchema>;
 type UnknownRequest = { event: "unknown"; sentEvent: string | undefined };
 

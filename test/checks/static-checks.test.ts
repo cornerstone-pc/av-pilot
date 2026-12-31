@@ -94,4 +94,14 @@ describe("tsc", () => {
     expect(stdout).toContain("null-assignment.ts(1,14): error TS2322");
     expect(stdout).toContain("unchecked-index.ts(3,14): error TS2322");
   });
+
+  it("rejects a panel request that the plugin does not know and a send past the typed sender", () => {
+    const { status, stdout } = run("tsc", ["--pretty", "false", "-p", join(fixtures, "panel")]);
+
+    expect(status).not.toBe(0);
+    expect(stdout).toContain(
+      "unknown-request.ts(7,20): error TS2322: Type '\"readSomethingNew\"' is not assignable",
+    );
+    expect(stdout).toContain("direct-send.ts(7,12): error TS2339: Property 'send' does not exist");
+  });
 });
