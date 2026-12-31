@@ -188,8 +188,9 @@ describe("createMuteGroupKeys", () => {
   it.each<[string, object, MuteGroupFailure["error"]["kind"]]>([
     ["no device", { ...mute, device: "" }, "invalid-settings"],
     ["no settings", {}, "invalid-settings"],
-    ["a device with no profile", { ...mute, device: "Monitor X32" }, "unknown-device"],
+    ["a device with no profile", { ...mute, device: "Spare X32" }, "unknown-device"],
   ])("shows the alert on a press with %s", async (_case, settings, kind) => {
+    await keys.setProfiles([profile(server), profile(server, "Monitor X32")]);
     const key = recordMuteKey();
     await keys.show("key", key.port, settings);
     const alerts = key.alerts();

@@ -51,6 +51,8 @@ describe("readPlaybackDevices", () => {
     ["Spotify", ["not-signed-in"]],
     ["Lobby", []],
   ])("answers with no devices for %s with no sign-in", async (device, reported) => {
+    const profile = { kind: "spotify", name: "Spotify", clientId: "booth-client" } as const;
+    spotify.clients.setProfiles([profile, { ...profile, name: "Youth Spotify" }]);
     expect(await read(device)).toEqual({
       event: "spotifyPlaybackDevices",
       device,

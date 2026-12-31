@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { resolveDeviceName } from "../devices/device-name";
 import type { createPtzOpticsClient, ptzopticsProfileSchema } from "../devices/ptzoptics";
 import type { CameraPresetSettings } from "./camera-preset-settings";
 
@@ -27,11 +28,17 @@ export function createCameraClients(
   let profiles: CameraProfile[] = [];
   const lastCommands = new Map<string, { preset: number; isDone: boolean }>();
 
+  function nameOf(device: string): string {
+    const names = profiles.map(({ name }) => name);
+    return resolveDeviceName(device, names);
+  }
+
   async function run<Result extends CommandResult | MoveResult>(
     { device, preset }: CameraPresetSettings,
     sendTo: (client: CameraClient) => Promise<Result>,
   ): Promise<Result | ProfileFailure> {
-    const profile = profiles.find(({ name }) => name === device);
+    const cameraName = nameOf(device);
+    const profile = profiles.find(({ name }) => name === cameraName);
     if (profile === undefined) {
       return { ok: false, error: { kind: "unknown-device" } };
     }
@@ -40,13 +47,14 @@ export function createCameraClients(
       return { ok: false, error: { kind: "unsupported-protocol", protocol } };
     }
     const lastCommand = { preset, isDone: false };
-    lastCommands.set(device, lastCommand);
+    lastCommands.set(cameraName, lastCommand);
     const result = await sendTo(openClient({ host, port }));
     lastCommand.isDone = result.ok;
     return result;
   }
 
   return {
+    nameOf,
     setProfiles(nextProfiles: CameraProfile[]): void {
       for (const { name, host, port } of profiles) {
         const isKept = nextProfiles.some(

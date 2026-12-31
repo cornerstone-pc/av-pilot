@@ -12,8 +12,8 @@ const zeroDb = Math.fround(767 / 1023);
 const musicUp = { device: "X32", strip: "/auxin/05", levelDb: 0, durationSeconds: 3 };
 const musicDown = { ...musicUp, levelDb: -90, durationSeconds: 0.2 };
 
-function profile(port: number) {
-  return { kind: "x32", name: "X32", host: "127.0.0.1", port } as const;
+function profile(port: number, name = "X32") {
+  return { kind: "x32", name, host: "127.0.0.1", port } as const;
 }
 
 describe("createFadeFaderKeys", () => {
@@ -142,6 +142,7 @@ describe("createFadeFaderKeys", () => {
     ["a level that is too high", { ...musicUp, levelDb: 11 }, "invalid-settings"],
     ["a device with no profile", { ...musicUp, device: "Spare X32" }, "unknown-device"],
   ])("shows the alert and sends nothing with %s", async (_case, invalid, kind) => {
+    x32Clients.setProfiles([profile(server.port), profile(server.port, "Monitor X32")]);
     const key = recordCameraKey();
     keys.press(key.port, invalid);
     await key.firstMark;

@@ -101,7 +101,7 @@ export function createRecorderKeys({
 
   function portsOf(device: string): KeyPort[] {
     return Array.from(keys.values()).flatMap(({ port, parsed }) =>
-      parsed.ok && parsed.settings.device === device ? [port] : [],
+      parsed.ok && clients.nameOf(parsed.settings.device) === device ? [port] : [],
     );
   }
 

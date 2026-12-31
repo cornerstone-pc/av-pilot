@@ -63,8 +63,9 @@ describe("createCameraPresets", () => {
     ["no settings", {}, "invalid-settings"],
     ["no device", { ...settings, device: "" }, "invalid-settings"],
     ["an invalid preset", { ...settings, preset: 90 }, "invalid-settings"],
-    ["a device with no profile", { ...settings, device: "Camera 2" }, "unknown-device"],
+    ["a device with no profile", { ...settings, device: "Camera 3" }, "unknown-device"],
   ])("shows the alert and sends nothing with %s", async (_case, invalid, kind) => {
+    cameras.setProfiles([profile(camera.tcpPort), profile(camera.tcpPort, "Camera 2")]);
     const key = recordCameraKey();
     await presets.run(key.port, invalid);
 

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { resolveDeviceName } from "../devices/device-name";
 import type { createX32Client, OscMessage, x32ProfileSchema } from "../devices/x32";
 
 export type X32Profile = z.infer<typeof x32ProfileSchema>;
@@ -46,9 +47,18 @@ export function createX32Clients(openClient: (profile: X32Profile) => X32Client)
     }
   }
 
+  function nameOf(device: string): string {
+    return resolveDeviceName(device, [...connections.keys()]);
+  }
+
+  function get(device: string): X32Client | undefined {
+    return connections.get(nameOf(device))?.client;
+  }
+
   function readShownAddresses(device: string): void {
-    const client = connections.get(device)?.client;
-    const addresses = new Set(listeners.flatMap((listener) => listener.shownAddresses(device)));
+    const client = get(device);
+    const name = nameOf(device);
+    const addresses = new Set(listeners.flatMap((listener) => listener.shownAddresses(name)));
     for (const address of addresses) {
       void client?.query(address);
     }
@@ -58,6 +68,7 @@ export function createX32Clients(openClient: (profile: X32Profile) => X32Client)
     setProfiles,
     addListener,
     readShownAddresses,
-    get: (device: string): X32Client | undefined => connections.get(device)?.client,
+    nameOf,
+    get,
   };
 }

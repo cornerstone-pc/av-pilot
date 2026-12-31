@@ -1,3 +1,4 @@
+import { resolveDeviceName } from "../devices/device-name";
 import type { createObsClient } from "../devices/obs";
 import { describeConnection } from "./connection-test";
 import type { DeviceProfile } from "./devices";
@@ -16,7 +17,9 @@ export async function readObsScenes(
   { device }: ObsScenesRequest,
   { profiles, openObs, reportFailure }: ObsScenesOptions,
 ): Promise<ObsScenesMessage> {
-  const profile = profiles.find(({ name }) => name === device);
+  const obsNames = profiles.filter(({ kind }) => kind === "obs").map(({ name }) => name);
+  const obsName = resolveDeviceName(device, obsNames);
+  const profile = profiles.find(({ name }) => name === obsName);
   if (profile?.kind !== "obs") {
     const message = `The plugin has no OBS with the name ${device}. Save the device again.`;
     return { event: "obsScenes", device, ok: false, message };

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { deviceOptions, optionalDeviceOptions } from "../../src/panel/device-options";
+import {
+  deviceOptions,
+  optionalDeviceOptions,
+  selectedDevice,
+} from "../../src/panel/device-options";
 
 const mixer = { kind: "x32", name: "X32", host: "192.0.2.20" };
 const monitorMixer = { ...mixer, name: "Monitor X32" };
@@ -60,11 +64,26 @@ describe("deviceOptions", () => {
     ]);
   });
 
-  it("keeps a saved device that has no profile", () => {
-    expect(deviceOptions({ devices: [mixer] }, "Old X32", "x32")).toEqual([
+  it("shows no stale name when the kind has only one device", () => {
+    expect(deviceOptions({ devices: [mixer, camera] }, "Old X32", "x32")).toEqual([mixerOption]);
+  });
+
+  it("keeps a saved device that has no profile when the kind has two devices", () => {
+    expect(deviceOptions({ devices: [mixer, monitorMixer] }, "Old X32", "x32")).toEqual([
       { value: "Old X32", label: "Old X32 (no device profile)", isDisabled: true },
       mixerOption,
+      { value: "Monitor X32", label: "Monitor X32", isDisabled: false },
     ]);
+  });
+});
+
+describe("selectedDevice", () => {
+  it.each([
+    ["the only device for a stale name", [mixer, camera], "Old X32", "X32"],
+    ["the stale name with two devices", [mixer, monitorMixer], "Old X32", "Old X32"],
+    ["no device for an empty name", [mixer], "", ""],
+  ])("gives %s", (_case, devices, savedDevice, selected) => {
+    expect(selectedDevice({ devices }, savedDevice, "x32")).toBe(selected);
   });
 });
 
@@ -84,11 +103,20 @@ describe("optionalDeviceOptions", () => {
     expect(optionalDeviceOptions({}, "", field)).toEqual([noCamera]);
   });
 
-  it("keeps a saved device that has no profile", () => {
+  it("shows no stale name when the kind has only one device", () => {
     expect(optionalDeviceOptions({ devices: [camera] }, "Old camera", field)).toEqual([
+      noCamera,
+      cameraOption,
+    ]);
+  });
+
+  it("keeps a saved device that has no profile when the kind has two devices", () => {
+    const devices = [camera, { ...camera, name: "Camera 2" }];
+    expect(optionalDeviceOptions({ devices }, "Old camera", field)).toEqual([
       noCamera,
       { value: "Old camera", label: "Old camera (no device profile)", isDisabled: true },
       cameraOption,
+      { value: "Camera 2", label: "Camera 2", isDisabled: false },
     ]);
   });
 });

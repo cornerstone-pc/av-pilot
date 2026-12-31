@@ -171,6 +171,8 @@ describe("createPlayPauseKeys", () => {
     ["no settings", {}, "invalid-settings"],
     ["a device with no profile", { ...pause, device: "Lobby" }, "unknown-device"],
   ])("shows the alert and sends nothing with %s", async (_case, invalid, kind) => {
+    const device = { kind: "spotify", name: "Spotify", clientId: "booth-client" } as const;
+    spotify.clients.setProfiles([device, { ...device, name: "Youth Spotify" }]);
     expect(await press(invalid)).toEqual(["alert"]);
 
     expect(failures.map(({ error }) => error.kind)).toEqual([kind]);

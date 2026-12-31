@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { deviceOptions, optionalDeviceOptions, type DeviceKind } from "./device-options";
+import {
+  deviceOptions,
+  optionalDeviceOptions,
+  selectedDevice,
+  type DeviceKind,
+} from "./device-options";
 import { connectDevicesSection } from "./devices-section";
 import { find } from "./find-element";
 import { showOptions } from "./show-options";
@@ -38,7 +43,7 @@ export function connectKeyPanel({
 
   function showDevices(globalSettings: unknown, savedDevice: string): void {
     const options = deviceOptions(globalSettings, savedDevice, deviceKind);
-    showOptions(deviceSelect, options, savedDevice);
+    showOptions(deviceSelect, options, selectedDevice(globalSettings, savedDevice, deviceKind));
   }
 
   function showOptionalDevices(
@@ -47,7 +52,8 @@ export function connectKeyPanel({
     savedDevice: string,
   ): void {
     const options = optionalDeviceOptions(globalSettings, savedDevice, field);
-    showOptions(field.select, options, savedDevice);
+    const selected = selectedDevice(globalSettings, savedDevice, field.deviceKind);
+    showOptions(field.select, options, selected);
   }
 
   function connectElgatoStreamDeckSocket(
@@ -58,9 +64,11 @@ export function connectKeyPanel({
     actionInfo: string,
   ): void {
     const { action, payload } = actionInfoSchema.parse(JSON.parse(actionInfo));
-    showDevices({}, showKey({ action, settings: payload.settings }));
+    let savedDevice = showKey({ action, settings: payload.settings });
+    let savedOptionalDevice = optionalDevice?.savedDevice(payload.settings) ?? "";
+    showDevices({}, savedDevice);
     if (optionalDevice !== undefined) {
-      showOptionalDevices(optionalDevice, {}, optionalDevice.savedDevice(payload.settings));
+      showOptionalDevices(optionalDevice, {}, savedOptionalDevice);
     }
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
@@ -77,14 +85,16 @@ export function connectKeyPanel({
       const message = globalSettingsMessageSchema.safeParse(JSON.parse(data));
       if (message.success) {
         const { settings } = message.data.payload;
-        showDevices(settings, deviceSelect.value);
+        showDevices(settings, savedDevice);
         if (optionalDevice !== undefined) {
-          showOptionalDevices(optionalDevice, settings, optionalDevice.select.value);
+          showOptionalDevices(optionalDevice, settings, savedOptionalDevice);
         }
       }
     });
 
     const saveSettings = (): void => {
+      savedDevice = deviceSelect.value;
+      savedOptionalDevice = optionalDevice?.select.value ?? "";
       const settings = readSettings(deviceSelect.value);
       if (settings !== undefined) {
         send({ event: "setSettings", action, context: uuid, payload: settings });

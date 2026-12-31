@@ -30,7 +30,7 @@ describe("the X32 actions on one console", () => {
     failures.push(failure);
   }
 
-  async function showKeys() {
+  async function showKeys(device = "X32") {
     const muteGroupKeys = createMuteGroupKeys(x32Clients, reportFailure);
     x32Clients.setProfiles([{ kind: "x32", name: "X32", host: "127.0.0.1", port: server.port }]);
     const muteChannelKeys = createMuteChannelKeys(x32Clients, reportFailure);
@@ -41,9 +41,9 @@ describe("the X32 actions on one console", () => {
     const group = recordMuteKey();
     const channel = recordMuteKey();
     const recorder = recordRecorderKey();
-    await muteGroupKeys.show("group", group.port, muteGroupSettings);
-    await muteChannelKeys.show("channel", channel.port, muteChannelSettings);
-    await recorderKeys.show("recorder", recorder.port, recorderSettings);
+    await muteGroupKeys.show("group", group.port, { ...muteGroupSettings, device });
+    await muteChannelKeys.show("channel", channel.port, { ...muteChannelSettings, device });
+    await recorderKeys.show("recorder", recorder.port, { ...recorderSettings, device });
     return { group, channel, recorder, muteChannelKeys };
   }
 
@@ -63,8 +63,11 @@ describe("the X32 actions on one console", () => {
     await server.stop();
   });
 
-  it("follows the console with one subscription", async () => {
-    const { group, channel, recorder } = await showKeys();
+  it.each([
+    ["the device name", "X32"],
+    ["a stale device name", "Booth X32"],
+  ])("follows the console with one subscription and %s", async (_case, device) => {
+    const { group, channel, recorder } = await showKeys(device);
     expect([group.state(), channel.state(), recorder.state()]).toEqual([0, 0, 0]);
 
     const other = await openUdpClient(server.port);
@@ -82,25 +85,28 @@ describe("the X32 actions on one console", () => {
     expect(server.subscriberCount()).toBe(1);
   });
 
-  it("shows a change that a Raw OSC key sends", async () => {
+  it.each([
+    ["the device name", "X32"],
+    ["a stale device name", "Booth X32"],
+  ])("shows a change that a Raw OSC key with %s sends", async (_case, device) => {
     const { group, channel, recorder } = await showKeys();
     const rawOscKeys = createRawOscKeys(x32Clients, reportFailure);
     const { port } = recordCameraKey();
 
     await rawOscKeys.press(port, {
-      device: "X32",
+      device,
       address: "/config/mute/2",
       args: [{ type: "i", value: 1 }],
     });
     await waitUntil("the group key shows the mute", () => group.state() === 1);
     await rawOscKeys.press(port, {
-      device: "X32",
+      device,
       address: "/ch/01/mix/on",
       args: [{ type: "i", value: 0 }],
     });
     await waitUntil("the channel key shows the mute", () => channel.state() === 1);
     await rawOscKeys.press(port, {
-      device: "X32",
+      device,
       address: "/-stat/tape/state",
       args: [{ type: "i", value: 4 }],
     });

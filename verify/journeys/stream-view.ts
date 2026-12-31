@@ -564,6 +564,50 @@ export const streamViewJourneys: Journey[] = [
     },
   },
   {
+    id: "stale-names",
+    action: "stream-view",
+    async run(stage) {
+      const { deck, step } = stage;
+      const { panel, ...fakes } = await openPanelWithDevices(stage);
+      const renamedObs = "Main OBS";
+      const renamedCamera = "Main camera";
+      await setShot(stage, panel, "preach", moveShot);
+      await step("Change the names of OBS and the camera", async () => {
+        await panel.edit(obsName);
+        await addDevice(panel, { name: renamedObs });
+        await panel.edit(cameraName);
+        await addDevice(panel, { name: renamedCamera });
+        return `the list shows ${renamedObs} and ${renamedCamera}`;
+      });
+      const reopened = await stage.openPanel();
+      await step("Open the panel again", async () => {
+        await waitUntil("the panel lists the scenes of OBS", async () =>
+          (await reopened.choices("Scene")).includes("outro"),
+        );
+        assert.deepEqual(await reopened.choices("OBS"), [renamedObs]);
+        assert.deepEqual(await reopened.choices("Camera"), ["No camera", renamedCamera]);
+        assert.equal(await reopened.selected("Camera"), renamedCamera);
+        assert.equal(await reopened.obsError(), "", "The panel shows an error");
+        await reopened.screenshot("stale-names");
+        return `the panel shows ${renamedObs} and ${renamedCamera}, and lists the scenes`;
+      });
+      await step("Press the key that has the old names", () => pressToMove(deck, fakes));
+      await step("Change the max cover time", async () => {
+        const mark = deck.mark();
+        await reopened.typeCoverTime("2");
+        await waitUntil(
+          "the host gets setSettings",
+          () => countSince(deck, mark, "setSettings") > 0,
+        );
+        const [message] = deck.receivedSince(mark).filter(({ event }) => event === "setSettings");
+        assert.partialDeepStrictEqual(message, {
+          payload: { device: renamedObs, camera: renamedCamera },
+        });
+        return `the key holds the names ${renamedObs} and ${renamedCamera}`;
+      });
+    },
+  },
+  {
     id: "multi-action",
     action: "stream-view",
     isInMultiAction: true,
