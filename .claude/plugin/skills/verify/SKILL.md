@@ -21,6 +21,17 @@ The removal of a worktree deletes the `.scratch/` inside it. The folder is gitig
 
 A failed run is a failed proof. Never weaken a test or a journey to make it pass.
 
+## The live Stream Deck app
+
+The app of Brian loads the plugin through a symlink to the `.sdPlugin` folder of the main checkout.
+A panel and a plugin process from two builds can send requests to the real Spotify account without end.
+
+1. Ask Brian for a go before each copy of a build to that folder.
+2. Copy with `rsync -a`, and never with `--delete`, which removes the plugin logs.
+3. Ask Brian to quit the app and start it again. `bunx streamdeck restart` can print `Restarted` and leave the old process.
+4. Run `ps -axo pid,lstart,command | grep bin/plugin.js`. The start time must be after the copy.
+5. Only then tell Brian to open a panel. Read the plugin log after his check.
+
 ## The report
 
 Give each command with its result, and the path of the evidence folder. Then give the two `Unverified` lists that the run prints.

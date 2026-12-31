@@ -26,9 +26,11 @@ rebases a pushed branch, or pushes with force.
    Work only in that worktree. Run `bun install` there.
 2. Read `AGENTS.md`. Build the Change line test-first, against the localhost fakes in `test/fakes/`.
    If a fake lacks a command that the section needs, add the command to that fake.
+   A settings panel sends a request only after a user action, a status message, or the open of the panel.
+   A reply of the plugin never causes a request. The report of the builder says how it checked this.
 3. Run `bun run check` and `bun run build`. Both must pass.
 4. Commit with a plain `git commit`. The hook must pass.
-   If a subagent made the commit, check its trailer before the push. It must name the model of the attribution rule of this session.
+   A builder subagent stops before the commit. The orchestrator reviews the diff and makes the commit.
 5. Do the skill `avp:verify` on the Proof line. If it fails, fix the cause and start again at step 3.
    A second failure for the same reason stops the section. Tell Brian the cause.
    A run refuses an evidence folder that is not empty. Give a review run after a subagent the folder `evidence/review/<feature>`.
@@ -50,7 +52,8 @@ rebases a pushed branch, or pushes with force.
    - `## Blast Radius`: what breaks in the booth if this is wrong.
    - `## Verification`: each command with its result, then what stays unverified until a church-booth smoke test.
 3. Run `gh pr create --base main --head <branch> --title "<type(scope): subject>" --body-file <body file>`.
-4. Run `gh pr checks <PR number> --watch`. If the job `check` is red, follow the checks step of `avp:babysit`.
+4. Wait about 25 seconds, because GitHub reports no checks before that. Then run `gh pr checks <PR number> --watch`.
+   If the job `check` is red, follow the checks step of `avp:babysit`.
 
 ## The repeated mistake
 
