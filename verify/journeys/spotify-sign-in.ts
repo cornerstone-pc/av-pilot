@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import type { SpotifyFake } from "../device-fakes";
 import type { Panel } from "../panel";
 import type { Journey, Stage } from "../stage";
 import type { StreamDeckHost } from "../stream-deck-host";
 import { waitUntil } from "../wait";
-import { addX32, x32Name } from "./volunteer";
+import { addX32, countSince, x32Name } from "./volunteer";
 
 export const spotifyName = "Church Spotify";
 const clientId = "church-client-id";
 const callbackUrl = "http://127.0.0.1:43821/callback";
 const dayMs = 24 * 60 * 60 * 1000;
+const settleMs = 500;
 const spotifyProfile = { kind: "spotify", name: spotifyName, clientId };
 
 const signedInSettingsSchema = z.object({
@@ -184,6 +186,46 @@ export const spotifySignInJourneys: Journey[] = [
       await step("Open the panel with 14 days left", async () => {
         const status = await waitForStatus(await openAfterDays(166), "The sign-in ends soon");
         return `the panel shows "${status}"`;
+      });
+    },
+  },
+  {
+    id: "unknown-request",
+    action: "play-at-timestamp",
+    async run(stage) {
+      const { deck, spotify, step, openPanel, readPluginLog } = stage;
+      const panel = await openPanel();
+      await step("Add a Spotify device", () => addSpotify(panel));
+      await step("Sign in", () => signIn(stage, panel));
+      await step("Pick the device", async () => {
+        await panel.pick("Device", spotifyName);
+        await waitUntil("the panel offers the playback devices", async () =>
+          (await panel.playbackDeviceOptions()).includes("Booth Mac"),
+        );
+        await delay(settleMs);
+        return "the panel offers the playback devices of Spotify";
+      });
+      await step("Send a request that the plugin does not know", async () => {
+        const mark = deck.mark();
+        const settings = deck.globalSettings();
+        const firstRequest = spotify.requests().length;
+        const countReplies = () => countSince(deck, mark, "sendToPropertyInspector");
+        const findWarnings = async (): Promise<string[]> =>
+          (await readPluginLog()).split("\n").filter((line) => line.includes("readSomethingNew"));
+        deck.sendFromPanel({ event: "readSomethingNew", device: "x" });
+        await waitUntil(
+          "the plugin handles the request",
+          async () => countReplies() > 0 || (await findWarnings()).length > 0,
+        );
+        await delay(settleMs);
+        assert.equal(countReplies(), 0, "The panel got a reply");
+        assert.deepEqual(spotify.requests().slice(firstRequest), [], "Spotify got a request");
+        assert.equal(countSince(deck, mark, "setGlobalSettings"), 0, "The plugin saved settings");
+        assert.deepEqual(deck.globalSettings(), settings, "The settings changed");
+        const warnings = await findWarnings();
+        assert.equal(warnings.length, 1, "The log does not have one line for the request");
+        assert.match(warnings[0] ?? "", /WARN/);
+        return `the panel got no reply, Spotify got no request, and the log shows ${warnings[0]?.trim()}`;
       });
     },
   },

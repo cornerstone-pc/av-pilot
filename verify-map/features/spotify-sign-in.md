@@ -10,6 +10,7 @@ The Devices part of the settings panel signs a Spotify device in and out. The pl
 - `sign-out` removes the tokens.
 - `restart` shows the sign-in after a restart of the plugin.
 - `ends-soon` shows a warning when 14 days or fewer are left.
+- `unknown-request` sends a panel request that the plugin does not know, and gets no reply.
 
 ## How to get to it (user POV)
 
@@ -28,6 +29,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- spotify
 - **Sign out.** Sign in, then choose `Sign out`. Run `bun run verify -- spotify-sign-in/sign-out`. The panel shows `Not signed in`, and `spotifyTokens` is empty.
 - **Restart.** Sign in, start the plugin again, and open the panel. Run `bun run verify -- spotify-sign-in/restart`. The panel shows `Signed in`.
 - **Ends soon.** Sign in, then open the panel 165 days and 166 days later. Run `bun run verify -- spotify-sign-in/ends-soon`. Only the second panel shows `The sign-in ends soon`.
+- **Unknown request.** Sign in with the panel of a `Play at Timestamp` key, and pick the device. The host then sends a request with the event `readSomethingNew`. Run `bun run verify -- spotify-sign-in/unknown-request`. The panel gets no message, the global settings do not change, and the fake gets no request. The log of the plugin has one warning.
 
 ## Gotchas
 
@@ -36,6 +38,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- spotify
 - For `ends-soon`, only the clock of the browser of the panel is 165 or 166 days ahead. The sign-in date and the plugin clock are real. The test `describeSignIn` covers the exact limits.
 - A callback with a wrong `state` does not stop the sign-in. The right callback still works after it.
 - The listener stops after 5 minutes with no callback. The test `stops the listener at the time limit` covers this with a short limit.
+- For `unknown-request`, the host sends the request in the place of the panel. No panel of this build sends a request that the plugin does not know.
 - A change of the name or of the client ID of the device removes its tokens. The volunteer must sign in again.
 - The tokens are part of the global settings, so the Stream Deck app sends them to the panel. The status message holds no token, and the panel shows none.
 

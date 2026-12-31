@@ -13,23 +13,20 @@ import { RecorderAction } from "./actions/recorder";
 import { StreamViewAction } from "./actions/stream-view";
 import { createX32Clients } from "./actions/x32-clients";
 import { testConnection } from "./config/connection-test";
-import { testConnectionRequestSchema, type TestConnectionRequest } from "./config/device-messages";
+import type { TestConnectionRequest } from "./config/device-messages";
 import { parseDeviceProfiles, type DeviceProfile } from "./config/devices";
-import { obsScenesRequestSchema, type ObsScenesRequest } from "./config/obs-messages";
+import type { ObsScenesRequest } from "./config/obs-messages";
 import { readObsScenes } from "./config/obs-scenes";
 import { createOneSpeaker } from "./config/one-speaker";
+import { readPanelRequest } from "./config/panel-requests";
 import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
 import { createSpotifyClients } from "./config/spotify-clients";
 import { readSpotifyHosts } from "./config/spotify-hosts";
-import {
-  playbackDevicesRequestSchema,
-  playlistSongsRequestSchema,
-  playlistsRequestSchema,
-  spotifyRequestSchema,
-  type PlaybackDevicesRequest,
-  type PlaylistSongsRequest,
-  type PlaylistsRequest,
+import type {
+  PlaybackDevicesRequest,
+  PlaylistSongsRequest,
+  PlaylistsRequest,
 } from "./config/spotify-messages";
 import { readPlaybackDevices } from "./config/spotify-playback-devices";
 import { readPlaylistSongs } from "./config/spotify-playlist-songs";
@@ -181,32 +178,39 @@ async function sendPlaylistSongs(request: PlaylistSongsRequest): Promise<void> {
 }
 
 streamDeck.ui.onSendToPlugin(({ payload }) => {
-  const request = spotifyRequestSchema.safeParse(payload);
-  const devicesRequest = playbackDevicesRequestSchema.safeParse(payload);
-  const playlistsRequest = playlistsRequestSchema.safeParse(payload);
-  const songsRequest = playlistSongsRequestSchema.safeParse(payload);
-  const scenesRequest = obsScenesRequestSchema.safeParse(payload);
-  const connectionRequest = testConnectionRequestSchema.safeParse(payload);
-  if (request.success) {
-    void spotifySignIn.answer(request.data).catch(logPanelFailure);
-  } else if (devicesRequest.success) {
-    void sendPlaybackDevices(devicesRequest.data).catch(logPanelFailure);
-  } else if (playlistsRequest.success) {
-    void sendPlaylists(playlistsRequest.data).catch(logPanelFailure);
-  } else if (songsRequest.success) {
-    void sendPlaylistSongs(songsRequest.data).catch(logPanelFailure);
-  } else if (scenesRequest.success) {
-    void sendObsScenes(scenesRequest.data).catch((error: unknown) =>
-      logger.error("Panel request failed", error),
-    );
-  } else if (connectionRequest.success) {
-    void sendConnectionTest(connectionRequest.data).catch((error: unknown) =>
-      logger.error("Connection test failed", error),
-    );
-  } else {
-    void savePanelDevices(payload).catch((error: unknown) =>
-      logger.error("Device profiles not saved", error),
-    );
+  const request = readPanelRequest(payload);
+  switch (request.event) {
+    case "readSpotifyStatus":
+    case "signInSpotify":
+    case "signOutSpotify":
+      void spotifySignIn.answer(request).catch(logPanelFailure);
+      return;
+    case "readSpotifyPlaybackDevices":
+      void sendPlaybackDevices(request).catch(logPanelFailure);
+      return;
+    case "readSpotifyPlaylists":
+      void sendPlaylists(request).catch(logPanelFailure);
+      return;
+    case "readSpotifyPlaylistSongs":
+      void sendPlaylistSongs(request).catch(logPanelFailure);
+      return;
+    case "readObsScenes":
+      void sendObsScenes(request).catch((error: unknown) =>
+        logger.error("Panel request failed", error),
+      );
+      return;
+    case "testConnection":
+      void sendConnectionTest(request).catch((error: unknown) =>
+        logger.error("Connection test failed", error),
+      );
+      return;
+    case "saveDevices":
+      void savePanelDevices(request).catch((error: unknown) =>
+        logger.error("Device profiles not saved", error),
+      );
+      return;
+    case "unknown":
+      logger.warn("Panel request not known", { event: request.sentEvent });
   }
 });
 streamDeck.settings.onDidReceiveGlobalSettings(({ settings }) => applyDeviceProfiles(settings));
