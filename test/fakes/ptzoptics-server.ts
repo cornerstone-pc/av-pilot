@@ -66,10 +66,21 @@ type CameraState = {
     { kind: "stopped" } | { kind: "moving"; direction: FocusDirection; speed: LensSpeed };
 };
 
+type PresetMove = {
+  from: Position;
+  to: Position;
+  startedAtMs: number;
+  complete: () => void;
+  endTimer: NodeJS.Timeout;
+};
+
 type PtzOpticsServerOptions = {
   tcpPort?: number;
   udpPort?: number;
   httpPort?: number;
+  moveMs?: number;
+  completion?: "at-end" | "at-once" | "never";
+  answersPosition?: boolean;
   onPacket?: (entry: LogEntry) => void;
 };
 
@@ -343,6 +354,20 @@ function decodeHttp(method: string, url: string): HttpCommand {
   }
 }
 
+function defaultPresetPosition(preset: number): Position {
+  const step = preset + 1;
+  return { pan: step * 9, tilt: step * 4, zoom: step * 64 };
+}
+
+function positionBetween(from: Position, to: Position, progress: number): Position {
+  const between = (start: number, end: number) => Math.round(start + (end - start) * progress);
+  return {
+    pan: between(from.pan, to.pan),
+    tilt: between(from.tilt, to.tilt),
+    zoom: between(from.zoom, to.zoom),
+  };
+}
+
 function createCameraState(): CameraState {
   return {
     isPoweredOn: true,
@@ -371,7 +396,7 @@ function applyCommand(state: CameraState, command: CameraCommand): void {
       return;
     case "preset-recall":
       state.lastPreset = command.preset;
-      state.position = state.presets.get(command.preset) ?? state.position;
+      state.position = state.presets.get(command.preset) ?? defaultPresetPosition(command.preset);
       state.panTiltMotion = { kind: "stopped" };
       state.zoomMotion = { kind: "stopped" };
       return;
@@ -427,38 +452,18 @@ function inquiryReply(...payload: Buffer[]): Buffer {
   return Buffer.concat([Buffer.from([0x90, 0x50]), ...payload, Buffer.from([terminator])]);
 }
 
-function runVisca(state: CameraState, command: ViscaCommand): Buffer[] {
+function answerInquiry(state: CameraState, command: CameraInquiry): Buffer {
   switch (command.kind) {
-    case "unknown":
-      return [syntaxError];
     case "power-inquiry":
-      return [inquiryReply(Buffer.from([state.isPoweredOn ? 0x02 : 0x03]))];
+      return inquiryReply(Buffer.from([state.isPoweredOn ? 0x02 : 0x03]));
     case "pan-tilt-position-inquiry":
-      return [inquiryReply(encodeNibbles(state.position.pan), encodeNibbles(state.position.tilt))];
+      return inquiryReply(encodeNibbles(state.position.pan), encodeNibbles(state.position.tilt));
     case "zoom-position-inquiry":
-      return [inquiryReply(encodeNibbles(state.position.zoom))];
+      return inquiryReply(encodeNibbles(state.position.zoom));
     case "focus-mode-inquiry":
-      return [inquiryReply(Buffer.from([state.focusMode === "auto" ? 0x02 : 0x03]))];
+      return inquiryReply(Buffer.from([state.focusMode === "auto" ? 0x02 : 0x03]));
     case "preset-inquiry":
-      return [inquiryReply(Buffer.from([state.lastPreset ?? 0]))];
-    case "power":
-    case "preset-recall":
-    case "preset-set":
-    case "home":
-    case "pan-tilt-drive":
-    case "pan-tilt-stop":
-    case "pan-tilt-absolute":
-    case "zoom-drive":
-    case "zoom-stop":
-    case "zoom-direct":
-    case "focus-mode":
-    case "focus-drive":
-    case "focus-stop":
-      if (!canExecute(state, command)) {
-        return [notExecutable];
-      }
-      applyCommand(state, command);
-      return [acknowledged, completed];
+      return inquiryReply(Buffer.from([state.lastPreset ?? 0]));
   }
 }
 
@@ -473,10 +478,14 @@ export async function startPtzOpticsServer({
   tcpPort = 0,
   udpPort = 0,
   httpPort = 0,
+  moveMs = 0,
+  completion = "at-end",
+  answersPosition = true,
   onPacket,
 }: PtzOpticsServerOptions = {}) {
   let state = createCameraState();
   let log: LogEntry[] = [];
+  let presetMove: PresetMove | undefined;
   const connections = new Set<Socket>();
 
   function record(entry: LogEntry): void {
@@ -484,10 +493,103 @@ export async function startPtzOpticsServer({
     onPacket?.(entry);
   }
 
-  function handleFrame(transport: "tcp" | "udp", raw: Buffer): Buffer[] {
+  function updatePosition(): void {
+    if (presetMove !== undefined) {
+      const { from, to, startedAtMs } = presetMove;
+      const progress = Math.min((performance.now() - startedAtMs) / moveMs, 1);
+      state.position = positionBetween(from, to, progress);
+    }
+  }
+
+  function endPresetMove(): void {
+    if (presetMove !== undefined) {
+      const { complete, endTimer } = presetMove;
+      updatePosition();
+      clearTimeout(endTimer);
+      presetMove = undefined;
+      complete();
+    }
+  }
+
+  function dropPresetMove(): void {
+    clearTimeout(presetMove?.endTimer);
+    presetMove = undefined;
+  }
+
+  function startPresetMove(from: Position, sendCompletion: () => void): void {
+    const to = state.position;
+    if (completion === "at-once") {
+      sendCompletion();
+    }
+    const complete = completion === "at-end" ? sendCompletion : () => {};
+    if (moveMs === 0) {
+      complete();
+      return;
+    }
+    state.position = from;
+    presetMove = {
+      from,
+      to,
+      startedAtMs: performance.now(),
+      complete,
+      endTimer: setTimeout(() => {
+        state.position = to;
+        dropPresetMove();
+        complete();
+      }, moveMs),
+    };
+  }
+
+  function runCommand(command: CameraCommand, sendCompletion: () => void): void {
+    endPresetMove();
+    const { position } = state;
+    applyCommand(state, command);
+    if (command.kind === "preset-recall") {
+      startPresetMove(position, sendCompletion);
+      return;
+    }
+    sendCompletion();
+  }
+
+  function handleFrame(transport: "tcp" | "udp", raw: Buffer, send: (reply: Buffer) => void): void {
     const command = decodeVisca(raw);
     record({ transport, raw, command, receivedAtMs: performance.now() });
-    return runVisca(state, command);
+    switch (command.kind) {
+      case "unknown":
+        send(syntaxError);
+        return;
+      case "pan-tilt-position-inquiry":
+      case "zoom-position-inquiry":
+        if (answersPosition) {
+          updatePosition();
+          send(answerInquiry(state, command));
+        }
+        return;
+      case "power-inquiry":
+      case "focus-mode-inquiry":
+      case "preset-inquiry":
+        send(answerInquiry(state, command));
+        return;
+      case "power":
+      case "preset-recall":
+      case "preset-set":
+      case "home":
+      case "pan-tilt-drive":
+      case "pan-tilt-stop":
+      case "pan-tilt-absolute":
+      case "zoom-drive":
+      case "zoom-stop":
+      case "zoom-direct":
+      case "focus-mode":
+      case "focus-drive":
+      case "focus-stop":
+        if (!canExecute(state, command)) {
+          send(notExecutable);
+          return;
+        }
+        send(acknowledged);
+        runCommand(command, () => send(completed));
+    }
   }
 
   const tcpServer = createTcpServer((connection) => {
@@ -498,8 +600,8 @@ export async function startPtzOpticsServer({
     connection.on("data", (chunk: Buffer) => {
       const { frames, rest } = splitFrames(Buffer.concat([pending, chunk]));
       pending = Buffer.from(rest);
-      for (const reply of frames.flatMap((frame) => handleFrame("tcp", frame))) {
-        connection.write(reply);
+      for (const frame of frames) {
+        handleFrame("tcp", frame, (reply) => connection.write(reply));
       }
     });
   });
@@ -508,8 +610,8 @@ export async function startPtzOpticsServer({
   udpSocket.on("message", (datagram, client) => {
     const { frames, rest } = splitFrames(datagram);
     const received = rest.length === 0 ? frames : [...frames, rest];
-    for (const reply of received.flatMap((frame) => handleFrame("udp", frame))) {
-      udpSocket.send(reply, client.port, client.address);
+    for (const frame of received) {
+      handleFrame("udp", frame, (reply) => udpSocket.send(reply, client.port, client.address));
     }
   });
 
@@ -521,7 +623,7 @@ export async function startPtzOpticsServer({
       return;
     }
     if (canExecute(state, command)) {
-      applyCommand(state, command);
+      runCommand(command, () => {});
     }
     response.writeHead(200).end();
   });
@@ -537,12 +639,17 @@ export async function startPtzOpticsServer({
     udpPort: udpSocket.address().port,
     httpPort: boundPort(httpServer.address()),
     log: (): readonly LogEntry[] => [...log],
-    state: (): CameraState => structuredClone(state),
+    state(): CameraState {
+      updatePosition();
+      return structuredClone(state);
+    },
     reset(): void {
+      dropPresetMove();
       state = createCameraState();
       log = [];
     },
     async stop(): Promise<void> {
+      dropPresetMove();
       const closed = [tcpServer, udpSocket, httpServer].map((server) => once(server, "close"));
       tcpServer.close();
       udpSocket.close();

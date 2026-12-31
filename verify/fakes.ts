@@ -25,6 +25,8 @@ export const fixedPorts: FakePorts = {
   obsWs: 4456,
 };
 
+const cameraMoveMs = 1500;
+
 export const scenes = [
   "intro",
   "preside",
@@ -117,6 +119,7 @@ export async function startFakes(ports: FakePorts, print: (line: string) => void
     tcpPort: ports.cameraTcp,
     udpPort: ports.cameraUdp,
     httpPort: ports.cameraHttp,
+    moveMs: cameraMoveMs,
     onPacket: (entry) => print(describeCameraPacket(entry)),
   });
   const spotify = await startSpotifyServer({

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { openTcpClient, openUdpClient } from "./clients";
 import { startPtzOpticsServer } from "./ptzoptics-server";
 
@@ -287,6 +288,73 @@ describe("startPtzOpticsServer", () => {
     expect(other.tcpPort).not.toBe(server.tcpPort);
     expect(lastPreset).toBeNull();
     expect(server.state().lastPreset).toBe(7);
+  });
+
+  describe("with a preset move", () => {
+    const moveMs = 200;
+    const recallPreset1 = "81 01 04 3F 02 01 FF";
+    const target = { pan: 18, tilt: 8, zoom: 128 };
+
+    async function restart(options: Parameters<typeof startPtzOpticsServer>[0]): Promise<void> {
+      await tcp.close();
+      await server.stop();
+      server = await startPtzOpticsServer(options);
+      tcp = await openTcpClient(server.tcpPort);
+    }
+
+    it("changes the position in steps and sends the Completion at the end", async () => {
+      await restart({ moveMs });
+      await exchange(recallPreset1, "9041ff");
+      expect(server.state().position.zoom).toBeLessThan(target.zoom);
+
+      await sleep(moveMs / 2);
+      const { zoom } = server.state().position;
+      expect(zoom).toBeGreaterThan(0);
+      expect(zoom).toBeLessThan(target.zoom);
+
+      await exchange("", "9051ff");
+      expect(server.state().position).toEqual(target);
+    });
+
+    it("sends the Completion at once while the position still changes", async () => {
+      await restart({ moveMs, completion: "at-once" });
+      await exchange(recallPreset1, done);
+      expect(server.state().position.zoom).toBeLessThan(target.zoom);
+
+      await sleep(moveMs * 1.5);
+      expect(server.state().position).toEqual(target);
+      await exchange("81 09 04 47 FF", "905000000800ff");
+    });
+
+    it("never sends the Completion", async () => {
+      await restart({ moveMs, completion: "never" });
+      await exchange(recallPreset1, "9041ff");
+
+      await sleep(moveMs * 1.5);
+      await exchange("81 09 04 47 FF", "905000000800ff");
+    });
+
+    it("gives no answer to a position inquiry", async () => {
+      await restart({ answersPosition: false });
+      await exchange("81 09 06 12 FF 81 09 04 47 FF 81 09 04 00 FF", "905002ff");
+      expect(server.log()).toHaveLength(3);
+    });
+
+    it("ends the first move at a second recall", async () => {
+      await restart({ moveMs });
+      const second = await openTcpClient(server.tcpPort);
+      await exchange(recallPreset1, "9041ff");
+      await sleep(moveMs / 2);
+
+      second.send(bytes("81 01 04 3F 02 02 FF"));
+      await exchange("", "9051ff");
+      expect(server.state()).toMatchObject({ lastPreset: 2 });
+      expect(server.state().position.zoom).toBeLessThan(target.zoom);
+
+      expect(await second.receive(6)).toEqual(bytes(done));
+      await second.close();
+      expect(server.state().position).toEqual({ pan: 27, tilt: 12, zoom: 192 });
+    });
   });
 
   it("closes open connections and frees its ports on stop", async () => {

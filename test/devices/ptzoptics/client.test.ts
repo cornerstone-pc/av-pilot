@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { once } from "node:events";
 import { createServer, type Socket } from "node:net";
-import { setImmediate as nextLoopTurn } from "node:timers/promises";
+import { setImmediate as nextLoopTurn, setTimeout as sleep } from "node:timers/promises";
 import { createPtzOpticsClient } from "../../../src/devices/ptzoptics";
 import { openTcpClient } from "../../fakes/clients";
 import { startPtzOpticsServer } from "../../fakes/ptzoptics-server";
@@ -57,6 +57,140 @@ describe("the client with the camera fake", () => {
   it.each([0, 89])("accepts preset %d at the end of the range", async (preset) => {
     expect(await connectClient().recallPreset(preset)).toEqual({ ok: true });
     expect(camera.state().lastPreset).toBe(preset);
+  });
+});
+
+describe("recallPresetUntilStop with the camera fake", () => {
+  const moveMs = 300;
+  const sampleIntervalMs = 40;
+  const minimumMoveMs = 100;
+  const limitMs = 1000;
+  const timerToleranceMs = 5;
+  let camera: Awaited<ReturnType<typeof startPtzOpticsServer>>;
+
+  async function startCamera(options: Parameters<typeof startPtzOpticsServer>[0]) {
+    camera = await startPtzOpticsServer(options);
+    return createPtzOpticsClient({
+      host,
+      port: camera.tcpPort,
+      sampleIntervalMs,
+      minimumMoveMs,
+    });
+  }
+
+  async function startMove(
+    client: ReturnType<typeof createPtzOpticsClient>,
+    preset: number,
+    moveLimitMs = limitMs,
+  ) {
+    const move = await client.recallPresetUntilStop(preset, moveLimitMs);
+    if (!move.ok) {
+      throw new Error(`The recall failed: ${move.error.kind}`);
+    }
+    return move;
+  }
+
+  function packets(): string[] {
+    return camera.log().flatMap((entry) => ("raw" in entry ? [entry.raw.toString("hex")] : []));
+  }
+
+  afterEach(async () => {
+    await camera.stop();
+  });
+
+  it("completion-at-end: ends at the Completion", async () => {
+    const client = await startCamera({ moveMs, answersPosition: false });
+    const startedAtMs = performance.now();
+
+    const { moveEnd } = await startMove(client, 5);
+    expect(performance.now() - startedAtMs).toBeLessThan(moveMs / 2);
+    const end = await moveEnd;
+
+    expect(end).toMatchObject({ cause: "completion", firstPositionChangeMs: undefined });
+    expect(end.completionMs).toBeGreaterThanOrEqual(moveMs - timerToleranceMs);
+    expect(end.ackMs).toBeLessThan(moveMs / 2);
+    expect(end.endMs).toBeLessThan(limitMs);
+  });
+
+  it("position: ends when the position stops", async () => {
+    const client = await startCamera({ moveMs, completion: "never" });
+
+    const { moveEnd } = await startMove(client, 5);
+    const end = await moveEnd;
+
+    expect(end).toMatchObject({ cause: "position", completionMs: undefined });
+    expect(end.firstPositionChangeMs).toBeLessThan(moveMs);
+    expect(end.endMs).toBeGreaterThanOrEqual(moveMs);
+    expect(end.endMs).toBeLessThan(limitMs);
+    const [recall, ...inquiries] = packets();
+    expect(recall).toBe("8101043f0205ff");
+    expect(inquiries.length).toBeGreaterThanOrEqual(6);
+    expect(inquiries.length).toBeLessThanOrEqual(2 * Math.ceil(end.endMs / sampleIntervalMs) + 2);
+    expect(inquiries).toEqual(
+      inquiries.map((_, index) => (index % 2 === 0 ? "81090612ff" : "81090447ff")),
+    );
+  });
+
+  it("early-completion-with-position: waits for the position", async () => {
+    const client = await startCamera({ moveMs, completion: "at-once" });
+
+    const { moveEnd } = await startMove(client, 5);
+    const end = await moveEnd;
+
+    expect(end.cause).toBe("position");
+    expect(end.completionMs).toBeLessThan(minimumMoveMs);
+    expect(end.endMs).toBeGreaterThanOrEqual(moveMs);
+    expect(end.endMs).toBeLessThan(limitMs);
+  });
+
+  it("early-completion-no-position: ends at the limit", async () => {
+    const client = await startCamera({ moveMs, completion: "at-once", answersPosition: false });
+
+    const { moveEnd } = await startMove(client, 5, 400);
+    const end = await moveEnd;
+
+    expect(end).toMatchObject({ cause: "limit", firstPositionChangeMs: undefined });
+    expect(end.completionMs).toBeLessThan(minimumMoveMs);
+    expect(end.endMs).toBeGreaterThanOrEqual(400 - timerToleranceMs);
+  });
+
+  it("early-completion-same-position: ends at the limit", async () => {
+    const client = await startCamera({ completion: "at-once" });
+    await client.recallPreset(5);
+
+    const { moveEnd } = await startMove(client, 5, 400);
+    const end = await moveEnd;
+
+    expect(end).toMatchObject({ cause: "limit", firstPositionChangeMs: undefined });
+    expect(end.completionMs).toBeLessThan(minimumMoveMs);
+    expect(end.endMs).toBeGreaterThanOrEqual(400 - timerToleranceMs);
+  });
+
+  it("completion-at-end-with-position: ends at the Completion when the position stops", async () => {
+    const client = await startCamera({ moveMs });
+
+    const { moveEnd } = await startMove(client, 5);
+    const end = await moveEnd;
+
+    expect(end.cause).toBe("completion");
+    expect(end.completionMs).toBeGreaterThanOrEqual(moveMs - timerToleranceMs);
+    expect(end.firstPositionChangeMs).toBeLessThan(moveMs);
+    expect(end.endMs).toBeLessThan(limitMs);
+  });
+
+  it("superseded: each move reports its own end", async () => {
+    const client = await startCamera({ moveMs, answersPosition: false });
+    const first = await startMove(client, 5);
+    await sleep(moveMs / 2);
+    const second = await startMove(client, 6);
+
+    const firstEnd = await first.moveEnd;
+    const secondEnd = await second.moveEnd;
+
+    expect(firstEnd.cause).toBe("completion");
+    expect(firstEnd.endMs).toBeLessThan(moveMs);
+    expect(secondEnd.cause).toBe("completion");
+    expect(secondEnd.endMs).toBeGreaterThanOrEqual(moveMs - timerToleranceMs);
   });
 });
 
@@ -179,5 +313,77 @@ describe("the client with a scripted server", () => {
 
     expect(await client.recallPreset(5)).toEqual({ ok: true });
     expect(connectionCloses).toHaveLength(1);
+  });
+
+  it("silent: ends at the limit and closes the connection", async () => {
+    const port = await startServer((connection) => connection.write(bytes("90 41 FF")));
+
+    const move = await createPtzOpticsClient({ host, port }).recallPresetUntilStop(5, 300);
+
+    expect(move).toMatchObject({ ok: true });
+    const end = move.ok ? await move.moveEnd : undefined;
+    expect(end).toMatchObject({
+      cause: "limit",
+      completionMs: undefined,
+      firstPositionChangeMs: undefined,
+    });
+    expect(end?.endMs).toBeGreaterThanOrEqual(295);
+    expect(connectionCloses).toHaveLength(1);
+    await Promise.all(connectionCloses);
+  });
+
+  it("ignores the Completion of another socket number", async () => {
+    const port = await startServer(async (connection) => {
+      connection.write(bytes("90 42 FF"));
+      await sleep(50);
+      connection.write(bytes("90 51 FF"));
+      await sleep(100);
+      connection.write(bytes("90 52 FF"));
+    });
+    const client = createPtzOpticsClient({ host, port, minimumMoveMs: 0 });
+
+    const move = await client.recallPresetUntilStop(5, 1000);
+
+    const end = move.ok ? await move.moveEnd : undefined;
+    expect(end).toMatchObject({ cause: "completion" });
+    expect(end?.completionMs).toBeGreaterThanOrEqual(100);
+  });
+
+  it("waits for the limit when the camera closes the connection in the move", async () => {
+    const port = await startServer((connection) => connection.end(bytes("90 41 FF")));
+
+    const move = await createPtzOpticsClient({ host, port }).recallPresetUntilStop(5, 300);
+
+    const end = move.ok ? await move.moveEnd : undefined;
+    expect(end).toMatchObject({ cause: "limit" });
+    expect(end?.endMs).toBeGreaterThanOrEqual(295);
+  });
+
+  it.each([
+    ["refused", "90 60 41 FF", { kind: "not-executable" }],
+    ["a syntax error", "90 60 02 FF", { kind: "syntax-error" }],
+  ] as const)("%s: reports the error and waits for no move end", async (_case, reply, error) => {
+    const port = await startServer((connection) => connection.write(bytes(reply)));
+
+    const move = await createPtzOpticsClient({ host, port }).recallPresetUntilStop(5, 60_000);
+
+    expect(move).toEqual({ ok: false, error });
+    await Promise.all(connectionCloses);
+  });
+
+  it("reports a move with no ACK", async () => {
+    const port = await startServer(() => {});
+    const client = createPtzOpticsClient({ host, port, timeoutMs: 100 });
+
+    expect(await client.recallPresetUntilStop(5, 60_000)).toEqual({
+      ok: false,
+      error: { kind: "timeout", timeoutMs: 100 },
+    });
+    expect(await client.recallPresetUntilStop(90, 60_000)).toEqual({
+      ok: false,
+      error: { kind: "invalid-preset", preset: 90 },
+    });
+    expect(connectionCloses).toHaveLength(1);
+    await Promise.all(connectionCloses);
   });
 });
