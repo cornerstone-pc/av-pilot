@@ -37,4 +37,4 @@ A test compares the journey ids of each file with the harness.
 - [Play at Timestamp](./play-at-timestamp.md) covers the links, the start time, the random song, the playback device, the errors of the panel, and the marks of the key.
 - [Play or Pause](./play-pause.md) covers the three modes, the pause with nothing in playback, and the marks of the key.
 - [Stream View](./stream-view.md) covers the cover scene, the camera preset, the record of the last preset, the second press, the stopped devices, and the scene list.
-- [Mic State](./mic-state.md) covers the three choices of each mute group, the order of the packets, and the marks of the key.
+- [Mic State](./mic-state.md) covers the three choices of each mute group, the order of the packets, the marks of the key, and the One Speaker switch.

@@ -1,3 +1,5 @@
+import type { OneSpeaker } from "../config/one-speaker";
+import type { SpeakerGroups } from "../config/stored-settings";
 import { toMuteState, type MuteState } from "./mute-keys";
 import { parseMicStateSettings, type MicStateSettings } from "./mic-state-settings";
 import type { InvalidSettings } from "./parse-settings";
@@ -20,6 +22,25 @@ type GroupChange = { address: string; state: MuteState };
 export type MicStateKeys = ReturnType<typeof createMicStateKeys>;
 
 export type MicStateFailure = { error: MicStateError; settings?: MicStateSettings };
+
+function useOneSpeaker(
+  groups: MicStateSettings["groups"],
+  { notInUse, inUse }: SpeakerGroups,
+): MicStateSettings["groups"] {
+  if (groups[notInUse - 1] !== "unmute") {
+    return groups;
+  }
+  return groups.map((choice, index) => {
+    switch (index + 1) {
+      case notInUse:
+        return "mute";
+      case inUse:
+        return "unmute";
+      default:
+        return choice;
+    }
+  });
+}
 
 function listMutesThenUnmutes(groups: MicStateSettings["groups"]): GroupChange[] {
   const changes = groups.flatMap<GroupChange>((choice, index) =>
@@ -48,6 +69,7 @@ async function checkGroup(
 
 export function createMicStateKeys(
   clients: X32Clients,
+  oneSpeaker: Pick<OneSpeaker, "read">,
   reportFailure: (failure: MicStateFailure) => void,
 ) {
   async function setGroups({ device, groups }: MicStateSettings): Promise<MicStateResult> {
@@ -55,7 +77,10 @@ export function createMicStateKeys(
     if (!client) {
       return { ok: false, error: { kind: "unknown-device" } };
     }
-    const changes = listMutesThenUnmutes(groups);
+    const speakerGroups = await oneSpeaker.read(device);
+    const changes = listMutesThenUnmutes(
+      speakerGroups === undefined ? groups : useOneSpeaker(groups, speakerGroups),
+    );
     for (const { address, state } of changes) {
       const sent = await client.send({ address, args: [{ type: "i", value: state }] });
       if (!sent.ok) {

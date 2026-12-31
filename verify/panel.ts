@@ -25,6 +25,8 @@ type KeyField =
   | "Device"
   | "Group"
   | `Group ${number}`
+  | "Group not in use"
+  | "Group in use"
   | "Strip"
   | "Mode"
   | "Song"

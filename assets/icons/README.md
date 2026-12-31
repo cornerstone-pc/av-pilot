@@ -15,6 +15,7 @@ A full red key means muted or recording.
 A live or idle key has no red.
 Live and idle are the states of the mute and recorder actions.
 A key with one image can have a small red detail.
+A white key means that a switch is on.
 
 ## PNG sizes
 

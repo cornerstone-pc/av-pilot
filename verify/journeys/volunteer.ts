@@ -3,6 +3,7 @@ import { openUdpClient } from "../../test/fakes/clients";
 import type { X32Fake } from "../device-fakes";
 import { loopbackHost } from "../device-host";
 import type { Panel } from "../panel";
+import type { ActionName } from "../plugin-folder";
 import type { Stage } from "../stage";
 import type { StreamDeckHost } from "../stream-deck-host";
 import { waitUntil } from "../wait";
@@ -28,9 +29,14 @@ export function countSince(deck: StreamDeckHost, mark: number, event: string): n
   return deck.receivedSince(mark).filter((message) => message.event === event).length;
 }
 
+const stateImageNames: Partial<Record<ActionName, [string, string]>> = {
+  recorder: ["idle", "recording"],
+  "one-speaker": ["off", "on"],
+};
+
 export function stateImage(deck: StreamDeckHost, state: 0 | 1): string {
   const action = deck.action();
-  const [offImage, onImage] = action === "recorder" ? ["idle", "recording"] : ["live", "muted"];
+  const [offImage, onImage] = stateImageNames[action] ?? ["live", "muted"];
   return `imgs/actions/${action}/${state === 1 ? onImage : offImage}.png`;
 }
 

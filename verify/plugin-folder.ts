@@ -16,6 +16,7 @@ export const compiledFiles = [
   "bin/camera-preset-panel.js",
   "bin/stream-view-panel.js",
   "bin/mic-state-panel.js",
+  "bin/one-speaker-panel.js",
 ];
 
 const manifestSchema = z.object({
@@ -40,7 +41,8 @@ export type ActionName =
   | "recall-preset"
   | "save-preset"
   | "stream-view"
-  | "mic-state";
+  | "mic-state"
+  | "one-speaker";
 
 export function actionId(name: ActionName): string {
   return `${manifest.UUID}.${name}`;

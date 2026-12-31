@@ -1,4 +1,5 @@
 import streamDeck, { action, SingletonAction, type KeyDownEvent } from "@elgato/streamdeck";
+import type { OneSpeaker } from "../config/one-speaker";
 import { createMicStateKeys, type KeyPort, type MicStateKeys } from "./mic-state-keys";
 import type { X32Clients } from "./x32-clients";
 
@@ -19,9 +20,9 @@ function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
 export class MicStateAction extends SingletonAction {
   readonly #keys: MicStateKeys;
 
-  constructor(clients: X32Clients) {
+  constructor(clients: X32Clients, oneSpeaker: OneSpeaker) {
     super();
-    this.#keys = createMicStateKeys(clients, (failure) =>
+    this.#keys = createMicStateKeys(clients, oneSpeaker, (failure) =>
       logger.error("Mic state failed", failure),
     );
   }

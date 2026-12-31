@@ -12,6 +12,7 @@ import {
   lastImage,
   muteGroupPacket,
   pressToAlert,
+  restartToState,
   stateImage,
   waitForImage,
   x32Name,
@@ -22,6 +23,30 @@ type GroupChoice = "No change" | "Mute" | "Unmute";
 const groupNumbers = [1, 2, 3, 4, 5, 6];
 const oneMicChoices: GroupChoice[] = ["Unmute", "Mute", "Mute", "Mute", "No change", "No change"];
 const muteChoices = groupNumbers.map((): GroupChoice => "Mute");
+const presiderChoices: GroupChoice[] = [
+  "No change",
+  "Unmute",
+  "Mute",
+  "No change",
+  "No change",
+  "No change",
+];
+const preacherChoices: GroupChoice[] = [
+  "No change",
+  "Mute",
+  "Unmute",
+  "No change",
+  "No change",
+  "No change",
+];
+const silentChoices: GroupChoice[] = [
+  "No change",
+  "Mute",
+  "Mute",
+  "No change",
+  "No change",
+  "No change",
+];
 const keepChoices = groupNumbers.map((): GroupChoice => "No change");
 
 async function configureGroups(
@@ -101,6 +126,50 @@ async function pressToOneMic(deck: StreamDeckHost, x32: X32Fake): Promise<string
   assert.deepEqual(untouched, [], "The X32 got a packet for group 5 or 6");
   return `${proof}, no packet for groups 5 and 6`;
 }
+
+async function pressSwitch(deck: StreamDeckHost, x32: X32Fake, state: 0 | 1): Promise<string> {
+  const image = stateImage(deck, state);
+  const mark = deck.mark();
+  const firstPacket = x32.packetCount();
+  deck.pressKey();
+  await waitForImage(deck, mark, image);
+  assert.equal(countSince(deck, mark, "showAlert"), 0, "The key shows an alert");
+  assert.deepEqual(x32.writesSince(firstPacket), [], "The X32 got a write");
+  return `setImage ${image}, and no write at the X32`;
+}
+
+async function turnOnOneSpeaker(stage: Stage, choices: GroupChoice[]): Promise<X32Fake> {
+  const { deck, step } = stage;
+  const x32 = await setUpKey(stage, choices);
+  deck.addKey("one-speaker");
+  const panel = await stage.openPanel();
+  await step("Add a One Speaker key and pick the device", async () => {
+    await waitUntil(`the panel shows ${x32Name}`, async () =>
+      (await panel.deviceOptions()).includes(x32Name),
+    );
+    const mark = deck.mark();
+    await panel.pick("Device", x32Name);
+    await waitForImage(deck, mark, stateImage(deck, 0));
+    const shown = [await panel.selected("Group not in use"), await panel.selected("Group in use")];
+    assert.deepEqual(shown, ["2", "3"], "The groups of the panel differ");
+    await panel.screenshot("one-speaker-settings");
+    return `the panel shows group 2 not in use and group 3 in use, and setImage ${stateImage(deck, 0)}`;
+  });
+  await step("Press the One Speaker key", () => pressSwitch(deck, x32, 1));
+  return x32;
+}
+
+async function pressMicState(
+  { deck, step }: Stage,
+  x32: X32Fake,
+  proof: { packets: string[]; active: number[] },
+): Promise<void> {
+  deck.chooseKey("mic-state");
+  deck.placeKey();
+  await step("Press the Mic State key", () => pressToGroups(deck, x32, proof));
+}
+
+const preacherLive = { packets: [muteGroupPacket(2, 1), muteGroupPacket(3, 0)], active: [2] };
 
 export const micStateJourneys: Journey[] = [
   {
@@ -221,6 +290,54 @@ export const micStateJourneys: Journey[] = [
         assert.ok(x32.isMuteGroupActive(2), "Group 2 is live");
         return `group 2 is muted, and the Group Mute key got setImage ${mutedImage}`;
       });
+    },
+  },
+  {
+    id: "one-speaker-on",
+    action: "mic-state",
+    async run(stage) {
+      const x32 = await turnOnOneSpeaker(stage, presiderChoices);
+      await pressMicState(stage, x32, preacherLive);
+    },
+  },
+  {
+    id: "one-speaker-off",
+    action: "mic-state",
+    async run(stage) {
+      const x32 = await turnOnOneSpeaker(stage, presiderChoices);
+      await stage.step("Press the One Speaker key again", () => pressSwitch(stage.deck, x32, 0));
+      await pressMicState(stage, x32, {
+        packets: [muteGroupPacket(3, 1), muteGroupPacket(2, 0)],
+        active: [3],
+      });
+    },
+  },
+  {
+    id: "one-speaker-preach",
+    action: "mic-state",
+    async run(stage) {
+      const x32 = await turnOnOneSpeaker(stage, preacherChoices);
+      await pressMicState(stage, x32, preacherLive);
+    },
+  },
+  {
+    id: "one-speaker-silent",
+    action: "mic-state",
+    async run(stage) {
+      const x32 = await turnOnOneSpeaker(stage, silentChoices);
+      await pressMicState(stage, x32, {
+        packets: [muteGroupPacket(2, 1), muteGroupPacket(3, 1)],
+        active: [2, 3],
+      });
+    },
+  },
+  {
+    id: "one-speaker-restart",
+    action: "mic-state",
+    async run(stage) {
+      const x32 = await turnOnOneSpeaker(stage, presiderChoices);
+      await stage.step("Start the plugin again", () => restartToState(stage, 1));
+      await pressMicState(stage, x32, preacherLive);
     },
   },
 ];

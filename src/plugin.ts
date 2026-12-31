@@ -5,6 +5,7 @@ import { FadeFaderAction } from "./actions/fade-fader";
 import { MicStateAction } from "./actions/mic-state";
 import { MuteChannelAction } from "./actions/mute-channel";
 import { MuteGroupAction } from "./actions/mute-group";
+import { OneSpeakerAction } from "./actions/one-speaker";
 import { PlayAtTimestampAction } from "./actions/play-at-timestamp";
 import { PlayPauseAction } from "./actions/play-pause";
 import { RawOscAction } from "./actions/raw-osc";
@@ -16,6 +17,7 @@ import { testConnectionRequestSchema, type TestConnectionRequest } from "./confi
 import { parseDeviceProfiles, type DeviceProfile } from "./config/devices";
 import { obsScenesRequestSchema, type ObsScenesRequest } from "./config/obs-messages";
 import { readObsScenes } from "./config/obs-scenes";
+import { createOneSpeaker } from "./config/one-speaker";
 import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
 import { createSpotifyClients } from "./config/spotify-clients";
@@ -43,7 +45,6 @@ const muteGroupAction = new MuteGroupAction(x32Clients);
 const muteChannelAction = new MuteChannelAction(x32Clients);
 const fadeFaderAction = new FadeFaderAction(x32Clients);
 const rawOscAction = new RawOscAction(x32Clients);
-const micStateAction = new MicStateAction(x32Clients);
 const recorderAction = new RecorderAction(x32Clients);
 const cameraClients = createCameraClients(createPtzOpticsClient);
 const recallPresetAction = new RecallPresetAction(cameraClients);
@@ -56,6 +57,10 @@ const settingsPort: SettingsPort = {
 };
 const enqueueSettingsTask = createQueue();
 const withSettings: WithSettings = (task) => enqueueSettingsTask(() => task(settingsPort));
+
+const oneSpeaker = createOneSpeaker(withSettings, x32Clients.nameOf);
+const micStateAction = new MicStateAction(x32Clients, oneSpeaker);
+const oneSpeakerAction = new OneSpeakerAction(x32Clients, oneSpeaker);
 
 const spotifyLogger = streamDeck.logger.createScope("Spotify");
 const spotifyHosts = readSpotifyHosts(process.env, (variable) =>
@@ -101,6 +106,7 @@ function applyDeviceProfiles(globalSettings: unknown): void {
     void muteGroupAction.readConsoles();
     void muteChannelAction.readConsoles();
     void recorderAction.readConsoles();
+    void oneSpeakerAction.showKeys();
     cameraClients.setProfiles(result.profiles.filter((profile) => profile.kind === "ptzoptics"));
     streamViewAction.setProfiles(result.profiles.filter((profile) => profile.kind === "obs"));
     spotifySignIn.setProfiles(result.profiles.filter((profile) => profile.kind === "spotify"));
@@ -200,6 +206,7 @@ streamDeck.actions.registerAction(recallPresetAction);
 streamDeck.actions.registerAction(savePresetAction);
 streamDeck.actions.registerAction(streamViewAction);
 streamDeck.actions.registerAction(micStateAction);
+streamDeck.actions.registerAction(oneSpeakerAction);
 
 await streamDeck.connect();
 applyDeviceProfiles(await withSettings(({ readSettings }) => readSettings()));
