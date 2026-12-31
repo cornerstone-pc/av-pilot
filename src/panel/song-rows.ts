@@ -58,7 +58,6 @@ export function createSongRows() {
 
   return {
     list,
-    isEmpty: (): boolean => rows.length === 0,
     showSongs,
     setStartTimes(saved: StartTimes): void {
       startTimesMs = saved;

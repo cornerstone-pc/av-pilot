@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import type { Panel } from "../panel";
 import { playlists } from "../fakes";
@@ -23,7 +24,10 @@ const manyPlaylists = Array.from({ length: 60 }, (_, index) => ({
   name: `Playlist ${index + 1}`,
   tracks: [],
 }));
-const trackLink = "https://open.spotify.com/track/OfferingSong0000000002";
+const trackName = "Offering Song 2";
+const greetingTrackUri = "spotify:track:GreetingSong0000000001";
+const greetingSongNames = ["Greeting Song 1", "Greeting Song 2"];
+const savedSongOption = "Saved song (not in the playlist)";
 const offeringSongs = playlists[0]?.tracks ?? [];
 const offeringSongNames = ["Offering Song 1", "Offering Song 2", "Offering Song 3"];
 const addedSong = {
@@ -37,16 +41,15 @@ const longPlaylist = Array.from({ length: 25 }, (_, index) => ({
   durationMs: 180_000,
 }));
 const longPlaylistNames = longPlaylist.map(({ name }) => name);
-const savedPlaylistSchema = z.object({ playlistUri: z.string() });
+const savedSongSchema = z.object({ playlistUri: z.string(), trackUri: z.string() });
 const savedStartTimesSchema = z.object({ startTimesMs: z.record(z.string(), z.number()) });
 const randomPressCount = 20;
+const quietMs = 500;
 const maxPressesToAddedSong = 100;
 const fakeTokenPattern = /[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/;
 const reportedDevices = ["Active device", "Booth Mac", "Lobby Mac"];
-const linkErrors = {
-  "Track link": "Paste the link of a Spotify track.",
-  "Start time": "Type a start time such as 1:15, or leave it empty.",
-};
+const startTimeError = "Type a start time such as 1:15, or leave it empty.";
+const lateStartError = "Type a start time before the end of the song at 3:00.";
 
 export async function openSignedInPanel(stage: Stage): Promise<Panel> {
   const panel = await stage.openPanel();
@@ -74,6 +77,22 @@ async function pickPlaylist(panel: Panel, name: string): Promise<void> {
   await panel.pick("Playlist", name);
 }
 
+async function waitForTracks(panel: Panel, names: string[]): Promise<void> {
+  await waitUntil(
+    `the dropdown Track shows ${names.join(", ")}`,
+    async () => (await panel.choices("Track")).join() === names.join(),
+  );
+}
+
+function songRequests({ spotify }: Stage): string[] {
+  return spotify.requests().filter((request) => request.startsWith("GET /v1/playlists/"));
+}
+
+function readSavedSong({ deck }: Stage, mark: number): z.infer<typeof savedSongSchema> {
+  const saved = deck.receivedSince(mark).findLast((message) => message.event === "setSettings");
+  return savedSongSchema.parse(saved?.payload);
+}
+
 function playlistRequests({ spotify }: Stage): string[] {
   return spotify.requests().filter((request) => request.startsWith("GET /v1/me/playlists"));
 }
@@ -83,18 +102,18 @@ async function configureKey(
   panel: Panel,
   { startTime = "", playbackDevice }: KeyPlan = {},
 ): Promise<void> {
-  await step("Pick the device and the playlist, and paste the track link", async () => {
+  await step("Pick the device, the playlist, and the track", async () => {
     const mark = deck.mark();
     await panel.pick("Device", spotifyName);
     await pickPlaylist(panel, offeringName);
-    await panel.typeSongText("Track link", trackLink.replace("/track/", "/intl-de/track/"));
+    await panel.pick("Track", trackName);
     await waitUntil("the host gets setSettings", () => countSince(deck, mark, "setSettings") > 0);
     return "the host got setSettings";
   });
   if (startTime !== "") {
     await step(`Type the start time ${startTime}`, async () => {
       const mark = deck.mark();
-      await panel.typeSongText("Start time", startTime);
+      await panel.typeStartTime(startTime);
       await waitUntil("the host gets setSettings", () => countSince(deck, mark, "setSettings") > 0);
       return "the host got setSettings";
     });
@@ -159,7 +178,7 @@ async function signOut({ step }: Stage, panel: Panel): Promise<void> {
   });
 }
 
-function typeBadText(id: string, field: keyof typeof linkErrors, text: string): Journey {
+function typeBadStartTime(id: string, text: string, error: string): Journey {
   return {
     id,
     action: "play-at-timestamp",
@@ -167,16 +186,16 @@ function typeBadText(id: string, field: keyof typeof linkErrors, text: string): 
       const { deck, step } = stage;
       const panel = await openSignedInPanel(stage);
       await configureKey(stage, panel);
-      await step(`Type "${text}" in the field ${field}`, async () => {
+      await step(`Type "${text}" in the field Start time`, async () => {
         const mark = deck.mark();
-        await panel.typeSongText(field, text);
+        await panel.typeStartTime(text);
         await waitUntil(
           "the panel shows the error",
-          async () => (await panel.songError(field)) === linkErrors[field],
+          async () => (await panel.startTimeError()) === error,
         );
         assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved the text");
         await panel.screenshot("error");
-        return `the panel shows "${linkErrors[field]}", and the host got no setSettings`;
+        return `the panel shows "${error}", and the host got no setSettings`;
       });
     },
   };
@@ -317,8 +336,7 @@ export const playAtTimestampJourneys: Journey[] = [
       await pressToReason(stage, "PREMIUM_REQUIRED");
     },
   },
-  typeBadText("bad-track-link", "Track link", "Offering Song 2"),
-  typeBadText("bad-start-time", "Start time", "1:75"),
+  typeBadStartTime("bad-start-time", "1:75", startTimeError),
   {
     id: "playlist-list",
     action: "play-at-timestamp",
@@ -340,18 +358,15 @@ export const playAtTimestampJourneys: Journey[] = [
         assert.deepEqual(requests, [request], "The playlist requests differ");
         return `the dropdown shows ${playlistNames.join(", ")}, and the fake got ${request}`;
       });
-      await step(`Paste the track link, and pick ${greetingName}`, async () => {
-        await panel.typeSongText("Track link", trackLink);
+      await step(`Pick ${greetingName} and its first song`, async () => {
         const mark = deck.mark();
         await pickPlaylist(panel, greetingName);
+        await panel.pick("Track", "Greeting Song 1");
         await waitUntil(
           "the host gets setSettings",
           () => countSince(deck, mark, "setSettings") > 0,
         );
-        const saved = deck.receivedSince(mark).find(({ event }) => event === "setSettings");
-        const { playlistUri: savedUri } = savedPlaylistSchema.parse(
-          saved?.event === "setSettings" ? saved.payload : undefined,
-        );
+        const { playlistUri: savedUri } = readSavedSong(stage, mark);
         assert.equal(savedUri, greetingPlaylistUri, "The saved playlist differs");
         await panel.screenshot("key-settings");
         return `the host got setSettings with the playlistUri ${savedUri}`;
@@ -427,6 +442,111 @@ export const playAtTimestampJourneys: Journey[] = [
     },
   },
   {
+    id: "song-list",
+    action: "play-at-timestamp",
+    async run(stage) {
+      const { deck, step } = stage;
+      const panel = await openSignedInPanel(stage);
+      await step(`Pick the device and ${offeringName}`, async () => {
+        await panel.pick("Device", spotifyName);
+        await pickPlaylist(panel, offeringName);
+        await waitForTracks(panel, offeringSongNames);
+        assert.equal(await panel.hasSelection("Track"), false, "The panel chose a song");
+        assert.equal(countSince(deck, 0, "setSettings"), 0, "The panel saved a key with no song");
+        return `the dropdown shows ${offeringSongNames.join(", ")}, with no song chosen`;
+      });
+      await step(`Pick ${trackName}, and type the start time 1:15`, async () => {
+        await panel.pick("Track", trackName);
+        await waitUntil("the host gets setSettings", () => countSince(deck, 0, "setSettings") > 0);
+        const mark = deck.mark();
+        await panel.typeStartTime("1:15");
+        await waitUntil(
+          "the host gets setSettings",
+          () => countSince(deck, mark, "setSettings") > 0,
+        );
+        const saved = readSavedSong(stage, mark);
+        assert.equal(saved.trackUri, trackUri, "The saved song differs");
+        await panel.screenshot("key-settings");
+        return `the host got setSettings with the trackUri ${saved.trackUri}`;
+      });
+      await pressToPlay(stage, { positionMs: 75_000 });
+      await step("Pick Random song, and One song again", async () => {
+        await panel.pick("Song", "Random song");
+        await waitForSongs(panel, offeringSongNames);
+        await panel.pick("Song", "One song");
+        assert.equal(await panel.selected("Track"), trackName, "The panel lost the song");
+        await delay(quietMs);
+        const requests = songRequests(stage);
+        assert.equal(requests.length, 1, "One pick of a playlist sends one request for its songs");
+        return `the panel still shows ${trackName}, and the fake got only ${requests.join()}`;
+      });
+    },
+  },
+  {
+    id: "song-list-change",
+    action: "play-at-timestamp",
+    async run(stage) {
+      const { deck, step } = stage;
+      const panel = await openSignedInPanel(stage);
+      await configureKey(stage, panel);
+      const mark = deck.mark();
+      await step(`Pick ${greetingName}`, async () => {
+        await pickPlaylist(panel, greetingName);
+        await waitForTracks(panel, greetingSongNames);
+        assert.equal(await panel.hasSelection("Track"), false, "The panel chose a song");
+        assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved the key");
+        await panel.screenshot("no-song");
+        return `the dropdown shows ${greetingSongNames.join(", ")}, and the host got no setSettings`;
+      });
+      await step("Pick Greeting Song 1", async () => {
+        await panel.pick("Track", "Greeting Song 1");
+        await waitUntil(
+          "the host gets setSettings",
+          () => countSince(deck, mark, "setSettings") > 0,
+        );
+        const saved = readSavedSong(stage, mark);
+        assert.deepEqual(
+          saved,
+          { playlistUri: greetingPlaylistUri, trackUri: greetingTrackUri },
+          "The saved song differs",
+        );
+        return `the host got setSettings with ${JSON.stringify(saved)}`;
+      });
+    },
+  },
+  {
+    id: "song-not-listed",
+    action: "play-at-timestamp",
+    async run(stage) {
+      const { deck, spotify, step } = stage;
+      await configureKey(stage, await openSignedInPanel(stage), { startTime: "1:15" });
+      spotify.setPlaylistTracks(
+        "OfferingPlaylist000001",
+        offeringSongs.filter(({ uri }) => uri !== trackUri),
+      );
+      const panel = await stage.openPanel();
+      await step(`Remove ${trackName} in Spotify, and open the panel again`, async () => {
+        await waitForTracks(panel, ["Offering Song 1", "Offering Song 3", savedSongOption]);
+        const shown = await panel.selected("Track");
+        assert.equal(shown, savedSongOption, "The panel lost the song");
+        await panel.screenshot("saved-song");
+        return `the dropdown shows "${shown}" after the 2 songs of the playlist`;
+      });
+      await step("Type the start time 9:59", async () => {
+        const mark = deck.mark();
+        await panel.typeStartTime("9:59");
+        await waitUntil(
+          "the host gets setSettings",
+          () => countSince(deck, mark, "setSettings") > 0,
+        );
+        const saved = readSavedSong(stage, mark);
+        assert.equal(saved.trackUri, trackUri, "The saved song differs");
+        return `the host got setSettings with the trackUri ${saved.trackUri}`;
+      });
+    },
+  },
+  typeBadStartTime("song-late-start", "3:30", lateStartError),
+  {
     id: "panel-reopen",
     action: "play-at-timestamp",
     async run(stage) {
@@ -439,13 +559,13 @@ export const playAtTimestampJourneys: Journey[] = [
         const shown = [
           await panel.selected("Device"),
           await panel.selected("Playlist"),
-          await panel.songText("Track link"),
-          await panel.songText("Start time"),
+          await panel.selected("Track"),
+          await panel.startTime(),
           await panel.selected("Playback device"),
         ];
         assert.deepEqual(
           shown,
-          [spotifyName, offeringName, trackLink, "1:15", playbackDevice],
+          [spotifyName, offeringName, trackName, "1:15", playbackDevice],
           "The panel lost a choice",
         );
         return `the panel shows ${shown.join(", ")}`;
@@ -454,6 +574,7 @@ export const playAtTimestampJourneys: Journey[] = [
         const panel = await openPanel();
         await waitForPlaybackDevices(panel, reportedDevices);
         await waitForPlaylists(panel, playlistNames);
+        await waitForTracks(panel, offeringSongNames);
         return await assertFields(panel, "Lobby Mac");
       });
       await step("Open the panel when Spotify does not report the device", async () => {
@@ -464,6 +585,7 @@ export const playAtTimestampJourneys: Journey[] = [
         const panel = await openPanel();
         await waitForPlaybackDevices(panel, ["Active device", "Booth Mac", savedOption]);
         await waitForPlaylists(panel, playlistNames);
+        await waitForTracks(panel, offeringSongNames);
         return await assertFields(panel, savedOption);
       });
     },
@@ -499,16 +621,15 @@ export const playAtTimestampJourneys: Journey[] = [
       const panel = await openSignedInPanel(stage);
       await configureRandomKey(stage, panel);
       await step("Type the start time 3:30 for Offering Song 2 of 3:00", async () => {
-        const error = "Type a start time before the end of the song at 3:00.";
         const mark = deck.mark();
         await panel.typeSongStartTime("Offering Song 2", "3:30");
         await waitUntil(
           "the panel shows the error",
-          async () => (await panel.songStartTimeErrors()).join() === error,
+          async () => (await panel.songStartTimeErrors()).join() === lateStartError,
         );
         assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved the start time");
         await panel.screenshot("error");
-        return `the panel shows "${error}", and the host got no setSettings`;
+        return `the panel shows "${lateStartError}", and the host got no setSettings`;
       });
     },
   },
@@ -622,15 +743,14 @@ export const playAtTimestampJourneys: Journey[] = [
         await panel.typeSongStartTime("Offering Song 12", "0:30");
         const proof = await assertSongPage(panel, lastPage, "Songs 21 to 25 of 25");
         const errors = await panel.songStartTimeErrors();
-        assert.deepEqual(errors, [linkErrors["Start time"]], "The error line differs");
+        assert.deepEqual(errors, [startTimeError], "The error line differs");
         assert.equal(countSince(deck, mark, "setSettings"), 0, "The panel saved the start time");
         return `${proof} and "${errors.join()}", and the host got no setSettings`;
       });
       await step(`Pick ${greetingName}`, async () => {
         await pickPlaylist(panel, greetingName);
-        const names = ["Greeting Song 1", "Greeting Song 2"];
-        await waitForSongs(panel, names);
-        return `the panel lists ${names.join(", ")}`;
+        await waitForSongs(panel, greetingSongNames);
+        return `the panel lists ${greetingSongNames.join(", ")}`;
       });
       await step(`Pick ${offeringName} again`, async () => {
         await pickPlaylist(panel, offeringName);

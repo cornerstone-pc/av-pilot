@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseSettings, type SettingsResult } from "./parse-settings";
 
 const playlistUri = z.string().regex(/^spotify:playlist:[A-Za-z0-9]{22}$/);
-export const trackUri = z.string().regex(/^spotify:track:[A-Za-z0-9]{22}$/);
+const trackUri = z.string().regex(/^spotify:track:[A-Za-z0-9]{22}$/);
 const startPosition = z.int().nonnegative();
 
 const playlistSettingsSchema = z.object({
