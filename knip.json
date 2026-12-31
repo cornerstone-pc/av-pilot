@@ -12,6 +12,7 @@
     "src/panel/camera-preset.ts",
     "src/panel/stream-view.ts",
     "src/panel/mic-state.ts",
+    "src/panel/one-speaker.ts",
     "test/**/*.test.ts"
   ],
   "project": [

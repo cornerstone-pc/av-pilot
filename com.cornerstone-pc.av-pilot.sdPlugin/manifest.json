@@ -170,6 +170,19 @@
           "Image": "imgs/actions/mic-state/key"
         }
       ]
+    },
+    {
+      "Name": "One Speaker",
+      "UUID": "com.cornerstone-pc.av-pilot.one-speaker",
+      "Icon": "imgs/actions/one-speaker/icon",
+      "Tooltip": "Turns a switch on or off. While it is on, each Mic State step uses one mic for the presider and the preacher.",
+      "PropertyInspectorPath": "ui/one-speaker.html",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/actions/one-speaker/off"
+        }
+      ]
     }
   ]
 }

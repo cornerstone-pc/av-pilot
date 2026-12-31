@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>One Speaker</title>
+    <style>
+      body {
+        margin: 12px;
+        background: #2d2d2d;
+        color: #d8d8d8;
+        font: 12px sans-serif;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 110px 1fr;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      select {
+        min-width: 0;
+        padding: 4px;
+        border: 0;
+        background: #3d3d3d;
+        color: inherit;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <label>
+      Device
+      <select id="device"></select>
+    </label>
+    <label>
+      Group not in use
+      <select id="group-not-in-use">
+        <option>1</option>
+        <option selected>2</option>
+        <option>3</option>
+        <option>4</option>
+        <option>5</option>
+        <option>6</option>
+      </select>
+    </label>
+    <label>
+      Group in use
+      <select id="group-in-use">
+        <option>1</option>
+        <option>2</option>
+        <option selected>3</option>
+        <option>4</option>
+        <option>5</option>
+        <option>6</option>
+      </select>
+    </label>
+    <section id="devices"></section>
+    <script src="../bin/one-speaker-panel.js"></script>
+  </body>
+</html>

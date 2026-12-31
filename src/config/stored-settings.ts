@@ -7,10 +7,17 @@ const storedTokensSchema = z.object({
   authorizedAtMs: z.number(),
 });
 
+const groupNumber = z.int().min(1).max(6);
+
+export const speakerGroupsSchema = z.object({ notInUse: groupNumber, inUse: groupNumber });
+
+export type SpeakerGroups = z.infer<typeof speakerGroupsSchema>;
+
 export const storedSettingsSchema = z
   .object({
     devices: z.array(z.json()).default([]),
     spotifyTokens: z.record(z.string(), storedTokensSchema).optional(),
+    oneSpeaker: z.record(z.string(), speakerGroupsSchema).optional(),
   })
   .catchall(z.json());
 

@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createMicStateKeys, type MicStateFailure } from "../../src/actions/mic-state-keys";
 import type { MicStateSettings } from "../../src/actions/mic-state-settings";
 import { createX32Clients } from "../../src/actions/x32-clients";
+import { createOneSpeaker } from "../../src/config/one-speaker";
 import { createX32Client } from "../../src/devices/x32";
 import { recordCameraKey } from "../fakes/camera-key";
 import { openSilentUdpServer } from "../fakes/clients";
+import { openSettings } from "../fakes/settings";
 import { startX32Server } from "../fakes/x32-server";
 
 const preach: MicStateSettings = {
@@ -21,6 +23,7 @@ const keepAll: MicStateSettings = {
 };
 const groupNumbers = [1, 2, 3, 4, 5, 6];
 const stuckAddress = "/config/mute/4";
+const speakerGroups = { notInUse: 2, inUse: 3 };
 
 describe("createMicStateKeys", () => {
   let server: Awaited<ReturnType<typeof startX32Server>>;
@@ -28,6 +31,7 @@ describe("createMicStateKeys", () => {
   let keys: ReturnType<typeof createMicStateKeys>;
   let clients: ReturnType<typeof createX32Client>[];
   let failures: MicStateFailure[];
+  let oneSpeaker: ReturnType<typeof createOneSpeaker>;
 
   function connect(port: number): void {
     x32Clients.setProfiles([{ kind: "x32", name: "X32", host: "127.0.0.1", port }]);
@@ -56,7 +60,8 @@ describe("createMicStateKeys", () => {
       clients.push(client);
       return client;
     });
-    keys = createMicStateKeys(x32Clients, (failure) => failures.push(failure));
+    oneSpeaker = createOneSpeaker(openSettings().withSettings, x32Clients.nameOf);
+    keys = createMicStateKeys(x32Clients, oneSpeaker, (failure) => failures.push(failure));
     connect(server.port);
   });
 
@@ -105,6 +110,64 @@ describe("createMicStateKeys", () => {
     expect(messages()).toEqual(["/info"]);
     expect(key.marks()).toEqual(["ok"]);
     expect(failures).toEqual([]);
+  });
+
+  it.each<[string, MicStateSettings["groups"], string[]]>([
+    [
+      "unmutes the group in use and mutes the other for Unmute and Mute",
+      ["keep", "unmute", "mute", "keep", "keep", "keep"],
+      ["/config/mute/2 1", "/config/mute/3 0"],
+    ],
+    [
+      "unmutes only the group in use for Unmute and Unmute",
+      ["keep", "unmute", "unmute", "keep", "keep", "keep"],
+      ["/config/mute/2 1", "/config/mute/3 0"],
+    ],
+    [
+      "unmutes the group in use and mutes the other for Unmute and No change",
+      ["keep", "unmute", "keep", "keep", "keep", "keep"],
+      ["/config/mute/2 1", "/config/mute/3 0"],
+    ],
+    [
+      "does not change Mute and Unmute",
+      ["keep", "mute", "unmute", "keep", "keep", "keep"],
+      ["/config/mute/2 1", "/config/mute/3 0"],
+    ],
+    [
+      "does not change Mute and Mute",
+      ["keep", "mute", "mute", "keep", "keep", "keep"],
+      ["/config/mute/2 1", "/config/mute/3 1"],
+    ],
+    [
+      "does not change No change and Unmute",
+      ["unmute", "keep", "unmute", "mute", "keep", "keep"],
+      ["/config/mute/4 1", "/config/mute/1 0", "/config/mute/3 0"],
+    ],
+  ])("%s with the One Speaker switch on", async (_case, groups, writes) => {
+    await oneSpeaker.toggle("X32", speakerGroups);
+    const key = recordCameraKey();
+    await keys.press(key.port, { device: "X32", groups });
+
+    expect(messages().slice(0, writes.length)).toEqual(writes);
+    expect(messages()).toHaveLength(writes.length * 2);
+    expect(key.marks()).toEqual(["ok"]);
+  });
+
+  it.each([
+    ["is off again", ["X32", "X32"]],
+    ["is on for another console", ["Monitor X32"]],
+  ])("does not change a step when the One Speaker switch %s", async (_case, presses) => {
+    const mixer = { kind: "x32", name: "X32", host: "127.0.0.1", port: server.port } as const;
+    x32Clients.setProfiles([mixer, { ...mixer, name: "Monitor X32" }]);
+    for (const device of presses) {
+      await oneSpeaker.toggle(device, speakerGroups);
+    }
+    await keys.press(recordCameraKey().port, {
+      device: "X32",
+      groups: ["keep", "unmute", "mute", "keep", "keep", "keep"],
+    });
+
+    expect(activeGroups()).toEqual([3]);
   });
 
   it("shows the alert when one group does not take the chosen state", async () => {
