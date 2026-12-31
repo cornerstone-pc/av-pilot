@@ -112,6 +112,11 @@ export function startStreamDeckHost(
     sendKeyEvent("willAppear");
   }
 
+  function sendFromPanel(payload: Json): void {
+    const { action, context } = key.address;
+    send("plugin", { event: "sendToPlugin", action, context, payload });
+  }
+
   function holdKey(): void {
     sendKeyEvent("keyDown", gesture);
   }
@@ -150,7 +155,7 @@ export function startStreamDeckHost(
         sendKeyEvent("didReceiveSettings");
         return;
       case "sendToPlugin":
-        send("plugin", { ...message, action: key.address.action, context: key.address.context });
+        sendFromPanel(message.payload);
         return;
       case "sendToPropertyInspector":
         send("panel", { ...message, action: key.address.action, context: key.address.context });
@@ -245,6 +250,7 @@ export function startStreamDeckHost(
       }
       key = chosen;
     },
+    sendFromPanel,
     holdKey,
     releaseKey,
     pressKey(): void {
