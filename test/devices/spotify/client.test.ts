@@ -88,8 +88,8 @@ describe("the client with the Spotify fake", () => {
     server = await startSpotifyServer({
       now: () => serverMs,
       playlists: [
-        { id: "offering", tracks: songs },
-        { id: "many", tracks: manySongs },
+        { id: "offering", name: "Offering", tracks: songs },
+        { id: "many", name: "Many", tracks: manySongs },
       ],
       conditions: { devices: [boothMac, lobbyMac] },
     });
@@ -280,6 +280,17 @@ describe("the client with the Spotify fake", () => {
   describe("playlists", () => {
     beforeEach(async () => {
       await signIn();
+    });
+
+    it("reads the playlists of the account with their names", async () => {
+      expect(await client.listPlaylists()).toEqual({
+        ok: true,
+        value: [
+          { uri: "spotify:playlist:offering", name: "Offering" },
+          { uri: "spotify:playlist:many", name: "Many" },
+        ],
+      });
+      expect(sentRequests().at(-1)).toBe("GET /v1/me/playlists?limit=50&offset=0");
     });
 
     it("reads the 12 songs of a playlist with their names and lengths", async () => {
@@ -567,6 +578,17 @@ describe("the client with a scripted server", () => {
     expect(await client.listPlaylistSongs("offering")).toEqual({
       ok: true,
       value: [{ uri: "spotify:track:a", name: "A", durationMs: 1 }],
+    });
+  });
+
+  it("skips an empty entry in the list of playlists", async () => {
+    const client = await connectClient(createMemoryStore(validTokens), (response) =>
+      response.end('{"total":2,"items":[null,{"uri":"spotify:playlist:a","name":"A"}]}'),
+    );
+
+    expect(await client.listPlaylists()).toEqual({
+      ok: true,
+      value: [{ uri: "spotify:playlist:a", name: "A" }],
     });
   });
 });

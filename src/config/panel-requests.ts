@@ -4,12 +4,14 @@ import { obsScenesRequestSchema } from "./obs-messages";
 import {
   playbackDevicesRequestSchema,
   playlistSongsRequestSchema,
+  playlistsRequestSchema,
   spotifyRequestSchema,
 } from "./spotify-messages";
 
 const panelRequestSchema = z.discriminatedUnion("event", [
   spotifyRequestSchema,
   playbackDevicesRequestSchema,
+  playlistsRequestSchema,
   playlistSongsRequestSchema,
   obsScenesRequestSchema,
   testConnectionRequestSchema,

@@ -2,10 +2,13 @@ import { parsePlayAtTimestampSettings } from "../actions/play-at-timestamp-setti
 import {
   playbackDevicesMessageSchema,
   playlistSongsMessageSchema,
+  playlistsMessageSchema,
   spotifyStatusMessageSchema,
   type PlaybackDevice,
   type PlaybackDevicesRequest,
+  type Playlist,
   type PlaylistSongsRequest,
+  type PlaylistsRequest,
 } from "../config/spotify-messages";
 import { find } from "./find-element";
 import { connectKeyPanel } from "./key-panel";
@@ -13,20 +16,20 @@ import { playbackDeviceOptions } from "./playback-device-options";
 import {
   formatStartTime,
   linkOf,
-  parseSpotifyLink,
   parseStartTime,
+  parseTrackLink,
   startTimeError,
 } from "./playback-fields";
+import { playlistOptions } from "./playlist-options";
 import { createSongRows } from "./song-rows";
 import { pluginMessageSchema } from "./stream-deck-messages";
 
 const deviceSelect = find(document, "#device", HTMLSelectElement);
-const playlistInput = find(document, "#playlist", HTMLInputElement);
-const playlistErrorLine = find(document, "#playlist-error", HTMLElement);
+const playlistSelect = find(document, "#playlist", HTMLSelectElement);
+const playlistSignInLine = find(document, "#playlist-sign-in", HTMLElement);
 const songChoiceSelect = find(document, "#song-choice", HTMLSelectElement);
 const oneSongPart = find(document, "#one-song", HTMLElement);
 const randomSongPart = find(document, "#random-song", HTMLElement);
-const loadSongsButton = find(document, "#load-songs", HTMLButtonElement);
 const songsErrorLine = find(document, "#songs-error", HTMLElement);
 const songRows = createSongRows();
 const trackInput = find(document, "#track", HTMLInputElement);
@@ -34,6 +37,20 @@ const trackErrorLine = find(document, "#track-error", HTMLElement);
 const startTimeInput = find(document, "#start-time", HTMLInputElement);
 const startTimeErrorLine = find(document, "#start-time-error", HTMLElement);
 const playbackDeviceSelect = find(document, "#playback-device", HTMLSelectElement);
+let signedOutDevices: string[] = [];
+
+function showPlaylists(playlists: Playlist[], savedUri: string): void {
+  playlistSelect.replaceChildren(
+    ...playlistOptions(playlists, savedUri).map(({ value, label }) => new Option(label, value)),
+  );
+  playlistSelect.value = savedUri;
+}
+
+function showPlaylistSignIn(): void {
+  playlistSignInLine.textContent = signedOutDevices.includes(deviceSelect.value)
+    ? "Sign in to see the playlists."
+    : "";
+}
 
 function showPlaybackDevices(devices: PlaybackDevice[], savedId: string): void {
   playbackDeviceSelect.replaceChildren(
@@ -51,15 +68,8 @@ function showSongChoice(): void {
   randomSongPart.hidden = !isRandomSong();
 }
 
-function readPlaylistUri(): string | undefined {
-  const playlistUri = parseSpotifyLink("playlist", playlistInput.value);
-  playlistErrorLine.textContent =
-    playlistUri === undefined ? "Paste the link of a Spotify playlist." : "";
-  return playlistUri;
-}
-
 function readOneSong() {
-  const trackUri = parseSpotifyLink("track", trackInput.value);
+  const trackUri = parseTrackLink(trackInput.value);
   const positionMs = parseStartTime(startTimeInput.value);
   trackErrorLine.textContent = trackUri === undefined ? "Paste the link of a Spotify track." : "";
   startTimeErrorLine.textContent = positionMs === undefined ? startTimeError : "";
@@ -78,7 +88,7 @@ showPlaybackDevices([], "");
 connectKeyPanel({
   deviceKind: "spotify",
   fields: [
-    playlistInput,
+    playlistSelect,
     songChoiceSelect,
     trackInput,
     startTimeInput,
@@ -86,58 +96,69 @@ connectKeyPanel({
     playbackDeviceSelect,
   ],
   connectFields(socket, sender) {
-    function requestPlaybackDevices(): void {
-      if (deviceSelect.value === "") {
+    function sendToPlugin(
+      payload: PlaybackDevicesRequest | PlaylistsRequest | PlaylistSongsRequest,
+    ): void {
+      socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
+    }
+
+    function requestDeviceLists(): void {
+      const device = deviceSelect.value;
+      if (device === "") {
         return;
       }
-      const payload: PlaybackDevicesRequest = {
-        event: "readSpotifyPlaybackDevices",
-        device: deviceSelect.value,
-      };
-      socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
+      sendToPlugin({ event: "readSpotifyPlaybackDevices", device });
+      sendToPlugin({ event: "readSpotifyPlaylists", device });
     }
 
     function requestSongs(): void {
-      const playlistUri = parseSpotifyLink("playlist", playlistInput.value);
-      if (deviceSelect.value === "" || playlistUri === undefined) {
+      const device = deviceSelect.value;
+      const playlistUri = playlistSelect.value;
+      if (!isRandomSong() || device === "" || playlistUri === "") {
         return;
       }
-      const payload: PlaylistSongsRequest = {
-        event: "readSpotifyPlaylistSongs",
-        device: deviceSelect.value,
-        playlistUri,
-      };
-      socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
+      sendToPlugin({ event: "readSpotifyPlaylistSongs", device, playlistUri });
     }
 
-    songChoiceSelect.addEventListener("change", showSongChoice);
-    playlistInput.addEventListener("change", () => {
-      songsErrorLine.textContent = "";
-      songRows.showSongs([]);
-    });
-    loadSongsButton.addEventListener("click", () => {
-      readPlaylistUri();
-      songsErrorLine.textContent = deviceSelect.value === "" ? "Pick a device first." : "";
+    songChoiceSelect.addEventListener("change", () => {
+      showSongChoice();
       requestSongs();
     });
-    deviceSelect.addEventListener("change", requestPlaybackDevices);
+    playlistSelect.addEventListener("change", () => {
+      songsErrorLine.textContent = "";
+      songRows.showSongs([]);
+      requestSongs();
+    });
+    deviceSelect.addEventListener("change", () => {
+      showPlaylistSignIn();
+      requestDeviceLists();
+    });
     socket.addEventListener("message", ({ data }) => {
       const message = pluginMessageSchema.safeParse(JSON.parse(data));
       if (!message.success) {
         return;
       }
       const { payload } = message.data;
-      if (spotifyStatusMessageSchema.safeParse(payload).success) {
-        requestPlaybackDevices();
-        if (isRandomSong() && songRows.isEmpty()) {
+      const status = spotifyStatusMessageSchema.safeParse(payload);
+      if (status.success) {
+        signedOutDevices = status.data.devices
+          .filter(({ signIn }) => signIn === null)
+          .map(({ name }) => name);
+        showPlaylistSignIn();
+        requestDeviceLists();
+        if (songRows.isEmpty()) {
           requestSongs();
         }
+      }
+      const playlistsReply = playlistsMessageSchema.safeParse(payload);
+      if (playlistsReply.success && playlistsReply.data.device === deviceSelect.value) {
+        showPlaylists(playlistsReply.data.playlists, playlistSelect.value);
       }
       const songsReply = playlistSongsMessageSchema.safeParse(payload);
       if (
         songsReply.success &&
         songsReply.data.device === deviceSelect.value &&
-        songsReply.data.playlistUri === parseSpotifyLink("playlist", playlistInput.value)
+        songsReply.data.playlistUri === playlistSelect.value
       ) {
         const { songs } = songsReply.data;
         songsErrorLine.textContent =
@@ -156,7 +177,7 @@ connectKeyPanel({
       return "";
     }
     const { device, playlistUri, playbackDeviceId = "" } = saved.settings;
-    playlistInput.value = linkOf(playlistUri);
+    showPlaylists([], playlistUri);
     if (saved.settings.songChoice === "random-song") {
       songChoiceSelect.value = "random-song";
       songRows.setStartTimes(saved.settings.startTimesMs);
@@ -169,9 +190,9 @@ connectKeyPanel({
     return device;
   },
   readSettings(device) {
-    const playlistUri = readPlaylistUri();
+    const playlistUri = playlistSelect.value;
     const song = isRandomSong() ? readRandomSong() : readOneSong();
-    return playlistUri === undefined || song === undefined
+    return playlistUri === "" || song === undefined
       ? undefined
       : {
           device,

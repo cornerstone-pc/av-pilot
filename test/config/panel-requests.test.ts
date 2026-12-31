@@ -9,6 +9,7 @@ describe("readPanelRequest", () => {
     { event: "signInSpotify", device: "Spotify" },
     { event: "signOutSpotify", device: "Spotify" },
     { event: "readSpotifyPlaybackDevices", device: "Spotify" },
+    { event: "readSpotifyPlaylists", device: "Spotify" },
     { event: "readSpotifyPlaylistSongs", device: "Spotify", playlistUri: "spotify:playlist:1" },
     { event: "readObsScenes", device: "OBS" },
     { event: "testConnection", device: "X32" },

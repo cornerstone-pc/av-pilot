@@ -23,9 +23,14 @@ import { createQueue } from "./config/queue";
 import { saveDevices } from "./config/save-devices";
 import { createSpotifyClients } from "./config/spotify-clients";
 import { readSpotifyHosts } from "./config/spotify-hosts";
-import type { PlaybackDevicesRequest, PlaylistSongsRequest } from "./config/spotify-messages";
+import type {
+  PlaybackDevicesRequest,
+  PlaylistSongsRequest,
+  PlaylistsRequest,
+} from "./config/spotify-messages";
 import { readPlaybackDevices } from "./config/spotify-playback-devices";
 import { readPlaylistSongs } from "./config/spotify-playlist-songs";
+import { readPlaylists } from "./config/spotify-playlists";
 import { createSpotifySignIn } from "./config/spotify-sign-in";
 import { createSpotifyTokens } from "./config/spotify-tokens";
 import type { SettingsPort, WithSettings } from "./config/stored-settings";
@@ -154,6 +159,15 @@ async function sendPlaybackDevices(request: PlaybackDevicesRequest): Promise<voi
   );
 }
 
+async function sendPlaylists(request: PlaylistsRequest): Promise<void> {
+  await streamDeck.ui.sendToPropertyInspector(
+    await readPlaylists(request, {
+      clients: spotifyClients,
+      reportFailure: (error) => spotifyLogger.error("Playlists not listed", error),
+    }),
+  );
+}
+
 async function sendPlaylistSongs(request: PlaylistSongsRequest): Promise<void> {
   await streamDeck.ui.sendToPropertyInspector(
     await readPlaylistSongs(request, {
@@ -173,6 +187,9 @@ streamDeck.ui.onSendToPlugin(({ payload }) => {
       return;
     case "readSpotifyPlaybackDevices":
       void sendPlaybackDevices(request).catch(logPanelFailure);
+      return;
+    case "readSpotifyPlaylists":
+      void sendPlaylists(request).catch(logPanelFailure);
       return;
     case "readSpotifyPlaylistSongs":
       void sendPlaylistSongs(request).catch(logPanelFailure);
