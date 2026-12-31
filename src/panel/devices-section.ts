@@ -3,13 +3,8 @@ import {
   saveDevicesReplySchema,
   type ConnectionTestedMessage,
   type SaveDevicesMessage,
-  type TestConnectionRequest,
 } from "../config/device-messages";
-import {
-  spotifyStatusMessageSchema,
-  type SpotifyRequest,
-  type SpotifyStatus,
-} from "../config/spotify-messages";
+import { spotifyStatusMessageSchema, type SpotifyStatus } from "../config/spotify-messages";
 import {
   describeDevice,
   deviceFormSchema,
@@ -23,6 +18,7 @@ import {
   type ListedDevice,
 } from "./device-form";
 import { find } from "./find-element";
+import type { PanelSocket, SendToPlugin } from "./plugin-sender";
 import { describeSignIn } from "./spotify-status";
 import { globalSettingsMessageSchema, pluginMessageSchema } from "./stream-deck-messages";
 
@@ -69,10 +65,7 @@ const template = `
 
 type StatusText = { text: string; problem: string | undefined };
 
-export function connectDevicesSection(
-  socket: WebSocket,
-  sender: { action: string; context: string },
-): void {
+export function connectDevicesSection(socket: PanelSocket, sendToPlugin: SendToPlugin): void {
   const section = find(document, "#devices", HTMLElement);
   section.innerHTML = template;
   const list = find(section, "ul", HTMLUListElement);
@@ -131,16 +124,11 @@ export function connectDevicesSection(
     fillForm(device ? formOf(device) : emptyForm("x32"));
   }
 
-  function sendToPlugin(
-    payload: SaveDevicesMessage | SpotifyRequest | TestConnectionRequest,
-  ): void {
-    socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
-  }
-
   function save(candidates: ListedDevice[], onSaved: () => void): void {
     errorLine.textContent = "";
     finishSave = onSaved;
-    sendToPlugin({ event: "saveDevices", devices: candidates });
+    const message: SaveDevicesMessage = { event: "saveDevices", devices: candidates };
+    sendToPlugin(message);
   }
 
   function createButton(label: string, name: string, onClick: () => void): HTMLButtonElement {

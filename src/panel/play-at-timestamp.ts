@@ -5,11 +5,8 @@ import {
   playlistsMessageSchema,
   spotifyStatusMessageSchema,
   type PlaybackDevice,
-  type PlaybackDevicesRequest,
   type Playlist,
   type PlaylistSong,
-  type PlaylistSongsRequest,
-  type PlaylistsRequest,
 } from "../config/spotify-messages";
 import { find } from "./find-element";
 import { connectKeyPanel } from "./key-panel";
@@ -100,13 +97,7 @@ connectKeyPanel({
     songRows.list,
     playbackDeviceSelect,
   ],
-  connectFields(socket, sender) {
-    function sendToPlugin(
-      payload: PlaybackDevicesRequest | PlaylistsRequest | PlaylistSongsRequest,
-    ): void {
-      socket.send(JSON.stringify({ event: "sendToPlugin", ...sender, payload }));
-    }
-
+  connectFields(socket, sendToPlugin) {
     function requestDeviceLists(): void {
       const device = deviceSelect.value;
       if (device === "") {
