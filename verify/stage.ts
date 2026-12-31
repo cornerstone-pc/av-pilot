@@ -27,7 +27,9 @@ export type Stage = {
   restartPlugin: () => Promise<string>;
   readPluginLog: () => Promise<string>;
   startX32: (name?: string) => ReturnType<typeof startX32Fake>;
-  startCamera: () => ReturnType<typeof startCameraFake>;
+  startCamera: (
+    ...options: Parameters<typeof startCameraFake>
+  ) => ReturnType<typeof startCameraFake>;
   startObs: (password: string) => ReturnType<typeof startObsFake>;
   startSilentConsole: () => ReturnType<typeof startSilentConsole>;
 };
@@ -147,7 +149,7 @@ export async function runJourney({
         return panel;
       },
       startX32: (name = "x32") => addFake(name, startX32Fake),
-      startCamera: () => addFake("camera", startCameraFake),
+      startCamera: (options) => addFake("camera", () => startCameraFake(options)),
       startObs: (password) => addFake("obs", () => startObsFake(password)),
       startSilentConsole: () => addFake("silent-console", startSilentConsole),
     });

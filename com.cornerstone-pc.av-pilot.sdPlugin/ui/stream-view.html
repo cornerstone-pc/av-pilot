@@ -59,7 +59,7 @@
       <select id="cover-scene"></select>
     </label>
     <label>
-      Cover time (s)
+      Max cover time (s)
       <input
         id="cover-seconds"
         type="number"
@@ -71,6 +71,10 @@
       />
     </label>
     <p id="cover-seconds-error" role="alert"></p>
+    <p>
+      The stream leaves the cover scene as soon as the camera stops. This is the longest that it
+      waits.
+    </p>
     <section id="devices"></section>
     <script src="../bin/stream-view-panel.js"></script>
   </body>

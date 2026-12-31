@@ -40,6 +40,13 @@ describe("the last preset of createCameraClients", () => {
     expect(cameras.lastPreset("Camera 2")).toBeUndefined();
   });
 
+  it("is the preset of a started move", async () => {
+    const move = await cameras.startMove({ device, preset: 3 }, 100);
+
+    expect(cameras.lastPreset(device)).toBe(3);
+    expect(move.ok && (await move.moveEnd)).toMatchObject({ cause: "limit" });
+  });
+
   it("is unknown after a command that fails", async () => {
     await cameras.send("recallPreset", { device, preset: 3 });
     await camera.stop();

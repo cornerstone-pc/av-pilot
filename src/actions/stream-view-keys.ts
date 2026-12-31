@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { z } from "zod";
 import { createQueue } from "../config/queue";
 import type { createObsClient, obsProfileSchema } from "../devices/obs";
-import type { CameraClients, SendError } from "./camera-clients";
+import type { CameraClients, MoveEnd, SendError } from "./camera-clients";
 import type { KeyPort } from "./camera-presets";
 import type { InvalidSettings } from "./parse-settings";
 import { parseStreamViewSettings, type StreamViewSettings } from "./stream-view-settings";
@@ -20,17 +20,21 @@ export type StreamViewFailure =
   | { step: "settings"; error: InvalidSettings }
   | { step: "cover-scene" | "preset" | "scene"; error: StepError; settings: StreamViewSettings };
 
+export type MoveReport = MoveEnd & { camera: string; preset: number };
+
 type CameraMove = {
   preset: number;
-  endsAtMs: number;
   recall: Promise<boolean>;
+  end: Promise<void>;
   isAnswered: boolean;
+  isEnded: boolean;
 };
 
 type StreamViewOptions = {
-  cameras: Pick<CameraClients, "send" | "lastPreset">;
+  cameras: Pick<CameraClients, "send" | "startMove" | "lastPreset">;
   openObs: (address: { host: string; port: number; password: string }) => SceneClient;
   reportFailure: (failure: StreamViewFailure) => void;
+  reportMove: (report: MoveReport) => void;
   coverSceneLimitMs?: number;
 };
 
@@ -38,6 +42,7 @@ export function createStreamViewKeys({
   cameras,
   openObs,
   reportFailure,
+  reportMove,
   coverSceneLimitMs = 300,
 }: StreamViewOptions) {
   let profiles: ObsProfile[] = [];
@@ -47,18 +52,32 @@ export function createStreamViewKeys({
 
   function runningMoveOf(camera: string, preset: number): CameraMove | undefined {
     const move = cameraMoves.get(camera);
-    if (move?.preset !== preset || performance.now() >= move.endsAtMs) {
+    if (move?.preset !== preset || move.isEnded) {
       return undefined;
     }
     return move.isAnswered && cameras.lastPreset(camera) !== preset ? undefined : move;
   }
 
-  function startMove(camera: string, move: Omit<CameraMove, "isAnswered">): void {
-    const startedMove = { ...move, isAnswered: false };
-    cameraMoves.set(camera, startedMove);
+  function trackMove(camera: string, move: Omit<CameraMove, "isAnswered" | "isEnded">): void {
+    const trackedMove = { ...move, isAnswered: false, isEnded: false };
+    cameraMoves.set(camera, trackedMove);
     void move.recall.then(() => {
-      startedMove.isAnswered = true;
+      trackedMove.isAnswered = true;
     });
+    void move.end.then(() => {
+      trackedMove.isEnded = true;
+    });
+  }
+
+  async function waitForStop(
+    camera: string,
+    preset: number,
+    answer: ReturnType<CameraClients["startMove"]>,
+  ): Promise<void> {
+    const result = await answer;
+    if (result.ok) {
+      reportMove({ camera, preset, ...(await result.moveEnd) });
+    }
   }
 
   function sceneQueueOf(device: string): ReturnType<typeof createQueue> {
@@ -109,7 +128,7 @@ export function createStreamViewKeys({
       camera === undefined || preset === undefined ? undefined : runningMoveOf(camera, preset);
     if (runningMove !== undefined) {
       steps.push(runningMove.recall);
-      await delay(runningMove.endsAtMs - performance.now());
+      await runningMove.end;
     } else if (
       camera !== undefined &&
       preset !== undefined &&
@@ -120,12 +139,17 @@ export function createStreamViewKeys({
         steps.push(coverSceneShown);
         await Promise.race([coverSceneShown, delay(coverSceneLimitMs)]);
       }
-      if (isLatest()) {
-        const coverMs = coverScene === undefined ? 0 : coverSeconds * 1000;
-        const recall = check("preset", cameras.send("recallPreset", { device: camera, preset }));
-        startMove(camera, { preset, endsAtMs: performance.now() + coverMs, recall });
+      if (isLatest() && coverScene === undefined) {
+        cameraMoves.delete(camera);
+        steps.push(check("preset", cameras.send("recallPreset", { device: camera, preset })));
+      } else if (isLatest()) {
+        const maxCoverMs = coverSeconds * 1000;
+        const answer = cameras.startMove({ device: camera, preset }, maxCoverMs);
+        const recall = check("preset", answer);
+        const end = Promise.race([waitForStop(camera, preset, answer), delay(maxCoverMs)]);
+        trackMove(camera, { preset, recall, end });
         steps.push(recall);
-        await delay(coverMs);
+        await end;
       }
     }
     steps.push(showScene("scene", scene));

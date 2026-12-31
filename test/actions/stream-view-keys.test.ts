@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createCameraClients } from "../../src/actions/camera-clients";
 import {
   createStreamViewKeys,
+  type MoveReport,
   type ObsProfile,
   type StreamViewFailure,
 } from "../../src/actions/stream-view-keys";
@@ -36,6 +37,7 @@ describe("createStreamViewKeys", () => {
   let ptz: Awaited<ReturnType<typeof startPtzOpticsServer>>;
   let cameras: ReturnType<typeof createCameraClients>;
   let failures: StreamViewFailure[];
+  let moves: MoveReport[];
   let slowScene: { sceneName: string; delayMs: number } | undefined;
   let keys: ReturnType<typeof createStreamViewKeys>;
 
@@ -43,13 +45,12 @@ describe("createStreamViewKeys", () => {
     obs = startObsServer({ scenes, password });
     ptz = await startPtzOpticsServer();
     failures = [];
+    moves = [];
     slowScene = undefined;
     cameras = createCameraClients((address) =>
       createPtzOpticsClient({ ...address, timeoutMs: 500 }),
     );
-    cameras.setProfiles([
-      { kind: "ptzoptics", name: camera, host, port: ptz.tcpPort, protocol: "visca-tcp" },
-    ]);
+    setCameraPort(ptz.tcpPort);
     keys = createStreamViewKeys({
       cameras,
       openObs(address) {
@@ -64,6 +65,7 @@ describe("createStreamViewKeys", () => {
         };
       },
       reportFailure: (failure) => failures.push(failure),
+      reportMove: (report) => moves.push(report),
       coverSceneLimitMs: 50,
     });
     keys.setProfiles([obsProfile(obs.port)]);
@@ -73,6 +75,16 @@ describe("createStreamViewKeys", () => {
     await obs.stop();
     await ptz.stop();
   });
+
+  function setCameraPort(port: number): void {
+    cameras.setProfiles([{ kind: "ptzoptics", name: camera, host, port, protocol: "visca-tcp" }]);
+  }
+
+  async function restartCamera(options: Parameters<typeof startPtzOpticsServer>[0]): Promise<void> {
+    await ptz.stop();
+    ptz = await startPtzOpticsServer(options);
+    setCameraPort(ptz.tcpPort);
+  }
 
   async function press(settings: unknown): Promise<("ok" | "alert")[]> {
     const key = recordCameraKey();
@@ -90,7 +102,10 @@ describe("createStreamViewKeys", () => {
   }
 
   function packets(): string[] {
-    return ptz.log().map((entry) => ("raw" in entry ? entry.raw.toString("hex") : entry.url));
+    return ptz
+      .log()
+      .filter(({ command }) => !command.kind.endsWith("-position-inquiry"))
+      .map((entry) => ("raw" in entry ? entry.raw.toString("hex") : entry.url));
   }
 
   it("shows the cover scene, moves the camera, waits, then shows the scene", async () => {
@@ -103,6 +118,40 @@ describe("createStreamViewKeys", () => {
     expect(recalledAtMs).toBeGreaterThan(blackAtMs);
     expect(preachAtMs - recalledAtMs).toBeGreaterThan(coverSeconds * 1000 - 20);
     expect(failures).toEqual([]);
+  });
+
+  it("shows the scene when the camera stops, before the max cover time", async () => {
+    await restartCamera({ moveMs: 600 });
+
+    expect(await press({ ...move, coverSeconds: 3 })).toEqual(["ok"]);
+    expect(shownScenes()).toEqual(["black", "preach"]);
+    expect(sceneDelayMs()).toBeGreaterThan(580);
+    expect(sceneDelayMs()).toBeLessThan(1500);
+  });
+
+  it("reports the signals of each move", async () => {
+    await restartCamera({ moveMs: 600 });
+    await press({ ...move, coverSeconds: 3 });
+
+    expect(moves).toEqual([
+      {
+        camera,
+        preset: 3,
+        cause: "completion",
+        ackMs: expect.any(Number),
+        completionMs: expect.any(Number),
+        firstPositionChangeMs: expect.any(Number),
+        endMs: expect.any(Number),
+      },
+    ]);
+  });
+
+  it("shows the scene at the max cover time when the camera gives no signal", async () => {
+    await restartCamera({ moveMs: 100, completion: "never", answersPosition: false });
+
+    expect(await press({ ...move, coverSeconds: 0.7 })).toEqual(["ok"]);
+    expect(sceneDelayMs()).toBeGreaterThan(680);
+    expect(sceneDelayMs()).toBeLessThan(900);
   });
 
   it("shows only the scene when the camera is at the preset", async () => {
@@ -129,6 +178,7 @@ describe("createStreamViewKeys", () => {
     expect(performance.now() - startedAtMs).toBeLessThan(1000);
     expect(shownScenes()).toEqual(["preach"]);
     expect(packets()).toEqual([recallPacket(3)]);
+    expect(moves).toEqual([]);
   });
 
   it("moves the camera, waits, and tries the scene when OBS is stopped", async () => {
@@ -160,18 +210,23 @@ describe("createStreamViewKeys", () => {
     ]);
   });
 
-  it("shows the scene and the alert when the camera is stopped", async () => {
+  it("shows the scene at once and the alert when the camera is stopped", async () => {
     await ptz.stop();
-    const marks = await press(move);
+    const startedAtMs = performance.now();
+    const stoppedMove = { ...move, coverSeconds: 3 };
+    const marks = await press(stoppedMove);
+    const pressMs = performance.now() - startedAtMs;
     ptz = await startPtzOpticsServer();
 
     expect(marks).toEqual(["alert"]);
+    expect(pressMs).toBeLessThan(1000);
+    expect(moves).toEqual([]);
     expect(shownScenes()).toEqual(["black", "preach"]);
     expect(failures).toEqual([
       {
         step: "preset",
         error: { kind: "connection-failed", reason: "ECONNREFUSED" },
-        settings: move,
+        settings: stoppedMove,
       },
     ]);
   });
@@ -202,6 +257,20 @@ describe("createStreamViewKeys", () => {
     expect(packets()).toEqual([recallPacket(3)]);
     expect(sceneDelayMs()).toBeGreaterThan(coverSeconds * 1000 - 20);
     expect(sceneDelayMs()).toBeLessThan(coverSeconds * 1000 + 80);
+  });
+
+  it("shows the scene of a second press when the running move ends", async () => {
+    await restartCamera({ moveMs: 700 });
+    const first = keys.press(recordCameraKey().port, { ...move, coverSeconds: 3 });
+    await delay(300);
+
+    expect(await press({ ...move, coverSeconds: 3 })).toEqual(["ok"]);
+    await first;
+    expect(shownScenes()).toEqual(["black", "preach"]);
+    expect(packets()).toEqual([recallPacket(3)]);
+    expect(sceneDelayMs()).toBeGreaterThan(680);
+    expect(sceneDelayMs()).toBeLessThan(1600);
+    expect(moves).toHaveLength(1);
   });
 
   it("shows the scene of a second key with the same preset after the first move", async () => {
@@ -241,8 +310,7 @@ describe("createStreamViewKeys", () => {
     const silent = createServer((connection) => connection.resume());
     silent.listen(0, host);
     await once(silent, "listening");
-    const port = boundPort(silent.address());
-    cameras.setProfiles([{ kind: "ptzoptics", name: camera, host, port, protocol: "visca-tcp" }]);
+    setCameraPort(boundPort(silent.address()));
     const first = keys.press(recordCameraKey().port, move);
     await delay(100);
 
@@ -250,6 +318,8 @@ describe("createStreamViewKeys", () => {
     await first;
     silent.close();
     expect(shownScenes()).toEqual(["black", "preach"]);
+    const [blackAtMs = 0, preachAtMs = 0] = obs.sceneChanges().map((change) => change.changedAtMs);
+    expect(preachAtMs - blackAtMs).toBeLessThan(coverSeconds * 1000 + 150);
     expect(failures.map(({ step, error }) => [step, error.kind])).toEqual([["preset", "timeout"]]);
   });
 
