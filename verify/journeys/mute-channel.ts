@@ -8,6 +8,7 @@ import {
   configureKey,
   pressToAlert,
   pressToMuteState,
+  restartToState,
   x32Name,
 } from "./volunteer";
 
@@ -81,6 +82,17 @@ export const muteChannelJourneys: Journey[] = [
       await stage.step("Unmute the strip at the console", () =>
         changeAtConsole(stage, x32, { packet: stripPacket(0), state: 0 }),
       );
+    },
+  },
+  {
+    id: "restart",
+    action: "mute-channel",
+    async run(stage) {
+      const x32 = await setUpKey(stage, "Mute");
+      await stage.step("Mute the strip at the console", () =>
+        changeAtConsole(stage, x32, { packet: stripPacket(1), state: 1 }),
+      );
+      await stage.step("Start the plugin again", () => restartToState(stage, 1));
     },
   },
   {

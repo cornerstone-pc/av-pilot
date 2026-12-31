@@ -5,17 +5,21 @@ import {
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import type { KeyPort, MuteKeys } from "./mute-keys";
+import type { KeyPort, MuteKeys, MuteState } from "./mute-keys";
 
 type LogError = (message: string, error: unknown) => void;
 
+type MuteImages = Record<MuteState, string>;
+
 export abstract class MuteAction extends SingletonAction {
   readonly #keys: MuteKeys;
+  readonly #images: MuteImages;
   readonly #logError: LogError;
 
-  constructor(keys: MuteKeys, logError: LogError) {
+  constructor(keys: MuteKeys, images: MuteImages, logError: LogError) {
     super();
     this.#keys = keys;
+    this.#images = images;
     this.#logError = logError;
   }
 
@@ -43,7 +47,7 @@ export abstract class MuteAction extends SingletonAction {
     const logCommandFailure = (error: unknown): void =>
       this.#logError("Stream Deck command failed", error);
     return {
-      setState: (state) => void key.setState(state).catch(logCommandFailure),
+      setState: (state) => void key.setImage(this.#images[state]).catch(logCommandFailure),
       showAlert: () => void key.showAlert().catch(logCommandFailure),
     };
   }

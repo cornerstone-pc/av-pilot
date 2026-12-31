@@ -6,10 +6,20 @@ import streamDeck, {
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import { createRecorderKeys, type KeyPort, type RecorderKeys } from "./recorder-keys";
+import {
+  createRecorderKeys,
+  type KeyPort,
+  type RecorderImage,
+  type RecorderKeys,
+} from "./recorder-keys";
 import type { X32Clients } from "./x32-clients";
 
 const logger = streamDeck.logger.createScope("Recorder");
+
+const images: Record<RecorderImage, string> = {
+  0: "imgs/actions/recorder/idle.png",
+  1: "imgs/actions/recorder/recording.png",
+};
 
 function logCommandFailure(error: unknown): void {
   logger.error("Stream Deck command failed", error);
@@ -17,7 +27,7 @@ function logCommandFailure(error: unknown): void {
 
 function createKeyPort(key: KeyDownEvent["action"]): KeyPort {
   return {
-    setState: (state) => void key.setState(state).catch(logCommandFailure),
+    setState: (state) => void key.setImage(images[state]).catch(logCommandFailure),
     setTitle: (title) => void key.setTitle(title).catch(logCommandFailure),
     showAlert: () => void key.showAlert().catch(logCommandFailure),
   };

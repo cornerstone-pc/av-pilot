@@ -13,9 +13,9 @@ const incomingSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("sendToPlugin"), payload: z.json() }),
   z.object({ event: z.literal("sendToPropertyInspector"), payload: z.json() }),
   z.object({
-    event: z.literal("setState"),
+    event: z.literal("setImage"),
     context: z.string(),
-    payload: z.object({ state: z.int() }),
+    payload: z.object({ image: z.string().optional() }),
   }),
   z.object({
     event: z.literal("setTitle"),
@@ -40,7 +40,6 @@ type DeckKey = {
   name: ActionName;
   address: { action: string; context: string; device: string };
   settings: Json;
-  state: number;
 };
 
 const deckId = "deck-1";
@@ -64,7 +63,6 @@ function createKey(name: ActionName, context: string): DeckKey {
     name,
     address: { action: actionId(name), context, device: deckId },
     settings: {},
-    state: 0,
   };
 }
 
@@ -101,7 +99,7 @@ export function startStreamDeckHost(
         settings: key.settings,
         controller: "Keypad",
         ...placement,
-        state: key.state,
+        state: 0,
         resources: {},
         ...details,
       },
@@ -157,14 +155,8 @@ export function startStreamDeckHost(
       case "sendToPropertyInspector":
         send("panel", { ...message, action: key.address.action, context: key.address.context });
         return;
-      case "setState":
-        for (const shownKey of keys) {
-          if (shownKey.address.context === message.context) {
-            shownKey.state = message.payload.state;
-          }
-        }
-        return;
       case "openUrl":
+      case "setImage":
       case "setTitle":
       case "showAlert":
       case "showOk":

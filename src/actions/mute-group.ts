@@ -10,6 +10,7 @@ export class MuteGroupAction extends MuteAction {
   constructor(clients: X32Clients) {
     super(
       createMuteGroupKeys(clients, (failure) => logger.error("Mute group failed", failure)),
+      { 0: "imgs/actions/mute-group/live.png", 1: "imgs/actions/mute-group/muted.png" },
       (message, error) => logger.error(message, error),
     );
   }

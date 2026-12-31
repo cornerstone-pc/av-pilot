@@ -9,9 +9,11 @@ import {
   addX32,
   configureKey,
   countSince,
-  lastState,
+  lastImage,
   muteGroupPacket,
   pressToAlert,
+  stateImage,
+  waitForImage,
   x32Name,
 } from "./volunteer";
 
@@ -206,13 +208,18 @@ export const micStateJourneys: Journey[] = [
         configureKey(stage, panel, { device: x32Name, group: 2, mode: "Toggle" }),
       );
       await step("Press the Mic State key", async () => {
-        assert.equal(lastState(deck, 0), 0, "The Group Mute key does not show live");
+        const mutedImage = stateImage(deck, 1);
+        assert.equal(
+          lastImage(deck, 0),
+          stateImage(deck, 0),
+          "The Group Mute key does not show live",
+        );
         const mark = deck.mark();
         deck.chooseKey("mic-state");
         deck.pressKey();
-        await waitUntil("the Group Mute key shows muted", () => lastState(deck, mark) === 1);
+        await waitForImage(deck, mark, mutedImage);
         assert.ok(x32.isMuteGroupActive(2), "Group 2 is live");
-        return "group 2 is muted, and the Group Mute key got setState 1";
+        return `group 2 is muted, and the Group Mute key got setImage ${mutedImage}`;
       });
     },
   },

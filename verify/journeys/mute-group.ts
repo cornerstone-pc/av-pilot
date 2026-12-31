@@ -9,6 +9,7 @@ import {
   muteGroupPacket,
   pressToAlert,
   pressToState,
+  restartToState,
   x32Name,
 } from "./volunteer";
 
@@ -68,6 +69,17 @@ export const muteGroupJourneys: Journey[] = [
       await stage.step("Unmute the group at the console", () =>
         changeAtConsole(stage, x32, { packet: muteGroupPacket(group, 0), state: 0 }),
       );
+    },
+  },
+  {
+    id: "restart",
+    action: "mute-group",
+    async run(stage) {
+      const x32 = await setUpKey(stage, "Mute");
+      await stage.step("Mute the group at the console", () =>
+        changeAtConsole(stage, x32, { packet: muteGroupPacket(group, 1), state: 1 }),
+      );
+      await stage.step("Start the plugin again", () => restartToState(stage, 1));
     },
   },
   {

@@ -31,7 +31,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mic-sta
 - **No device.** Press a key that has no device. Run `bun run verify -- mic-state/no-device`. The host gets `showAlert` and no `showOk`. The fake gets no packet.
 - **Silent console.** Pick a console that does not answer, then press the key. Run `bun run verify -- mic-state/silent-console`. The host gets `showAlert` and no `showOk`. The log of the plugin shows the timeout.
 - **Multi Action.** Put the action in a Multi Action, pick the choices of `set`, and press the Multi Action. Run `bun run verify -- mic-state/multi-action`. The fake gets the packets of `set`, and the host gets `showOk`.
-- **Group Mute follows.** Add a `Group Mute` key for group 2 to the same page, then press the `Mic State` key. Run `bun run verify -- mic-state/group-mute-follows`. The `Group Mute` key gets `setState` 1.
+- **Group Mute follows.** Add a `Group Mute` key for group 2 to the same page, then press the `Mic State` key. Run `bun run verify -- mic-state/group-mute-follows`. The `Group Mute` key gets `setImage` with `muted.png`.
 
 ## Gotchas
 
