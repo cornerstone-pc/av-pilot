@@ -72,6 +72,20 @@ describe("startStreamDeckHost", () => {
     expect(deck.action()).toBe("stream-view");
   });
 
+  it("presses the chosen key of two keys on the deck", async () => {
+    const deck = startStreamDeckHost("mic-state");
+    const received = await registerPlugin(deck);
+    deck.addKey("mute-group");
+    deck.chooseKey("mic-state");
+    deck.pressKey();
+    await waitUntil("the plugin gets three events", () => received.length === 3);
+    expect(received).toMatchObject([
+      { event: "willAppear", action: "com.cornerstone-pc.av-pilot.mute-group" },
+      { event: "keyDown", action: "com.cornerstone-pc.av-pilot.mic-state", context: "key-1" },
+      { event: "keyUp", action: "com.cornerstone-pc.av-pilot.mic-state", context: "key-1" },
+    ]);
+  });
+
   it("sends the appear event and the press of a child of a Multi Action", async () => {
     const deck = startStreamDeckHost("mute-group", { isInMultiAction: true });
     const received = await registerPlugin(deck);

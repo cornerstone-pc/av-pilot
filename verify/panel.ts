@@ -24,6 +24,7 @@ type DeviceFields = {
 type KeyField =
   | "Device"
   | "Group"
+  | `Group ${number}`
   | "Strip"
   | "Mode"
   | "Song"

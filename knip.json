@@ -11,6 +11,7 @@
     "src/panel/play-pause.ts",
     "src/panel/camera-preset.ts",
     "src/panel/stream-view.ts",
+    "src/panel/mic-state.ts",
     "test/**/*.test.ts"
   ],
   "project": [
