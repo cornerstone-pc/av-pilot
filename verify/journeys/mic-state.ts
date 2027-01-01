@@ -47,14 +47,29 @@ const silentChoices: GroupChoice[] = [
   "No change",
   "No change",
 ];
+const firstSpeakerChoices: GroupChoice[] = [
+  "Unmute",
+  "Mute",
+  "Mute",
+  "No change",
+  "No change",
+  "No change",
+];
+const thirdSpeakerChoices: GroupChoice[] = [
+  "Mute",
+  "Mute",
+  "Unmute",
+  "No change",
+  "No change",
+  "No change",
+];
 const keepChoices = groupNumbers.map((): GroupChoice => "No change");
 
-async function configureGroups(
+async function pickGroups(
   { deck, step }: Stage,
-  port: number,
-  { panel, choices }: { panel: Panel; choices: GroupChoice[] },
+  panel: Panel,
+  choices: GroupChoice[],
 ): Promise<void> {
-  await step("Add the X32 in the Devices part", () => addX32(panel, x32Name, port));
   await step(`Pick the device, and ${choices.join(", ")}`, async () => {
     const mark = deck.mark();
     await panel.pick("Device", x32Name);
@@ -68,6 +83,15 @@ async function configureGroups(
     await panel.screenshot("key-settings");
     return "the host got setSettings for each pick";
   });
+}
+
+async function configureGroups(
+  stage: Stage,
+  port: number,
+  { panel, choices }: { panel: Panel; choices: GroupChoice[] },
+): Promise<void> {
+  await stage.step("Add the X32 in the Devices part", () => addX32(panel, x32Name, port));
+  await pickGroups(stage, panel, choices);
 }
 
 async function setUpKey(stage: Stage, choices: GroupChoice[]): Promise<X32Fake> {
@@ -169,6 +193,30 @@ async function pressMicState(
   await step("Press the Mic State key", () => pressToGroups(deck, x32, proof));
 }
 
+async function pressBothKeys(deck: StreamDeckHost, x32: X32Fake): Promise<string> {
+  const mark = deck.mark();
+  const firstPacket = x32.packetCount();
+  deck.pressKey();
+  deck.chooseKey("mic-state");
+  deck.pressKey();
+  await waitUntil("each key gets a mark", () => {
+    const marks = countSince(deck, mark, "showOk") + countSince(deck, mark, "showAlert");
+    return marks === 2;
+  });
+  assert.deepEqual(activeGroups(x32), [1, 2], "The state of the second key did not win");
+  assert.equal(countSince(deck, mark, "showAlert"), 0, "A key shows an alert");
+  const packets = [
+    muteGroupPacket(2, 1),
+    muteGroupPacket(3, 1),
+    muteGroupPacket(1, 0),
+    muteGroupPacket(1, 1),
+    muteGroupPacket(2, 1),
+    muteGroupPacket(3, 0),
+  ];
+  assert.deepEqual(x32.writesSince(firstPacket), packets, "The packets of the presses mixed");
+  return `two showOk, packets [${packets.join(", ")}], muted groups [1, 2]`;
+}
+
 const preacherLive = { packets: [muteGroupPacket(2, 1), muteGroupPacket(3, 0)], active: [2] };
 
 export const micStateJourneys: Journey[] = [
@@ -263,6 +311,23 @@ export const micStateJourneys: Journey[] = [
       const x32 = await setUpKey(stage, oneMicChoices);
       await stage.step("Mute group 1 at the console", () => muteGroup1AtConsole(x32));
       await stage.step("Press the Multi Action", () => pressToOneMic(stage.deck, x32));
+    },
+  },
+  {
+    id: "fast-presses",
+    action: "mic-state",
+    async run(stage) {
+      const { deck, step } = stage;
+      const x32 = await setUpKey(stage, thirdSpeakerChoices);
+      deck.addKey("mic-state");
+      const panel = await stage.openPanel();
+      await waitUntil(`the panel shows ${x32Name}`, async () =>
+        (await panel.deviceOptions()).includes(x32Name),
+      );
+      await pickGroups(stage, panel, firstSpeakerChoices);
+      await step("Press the added key, then the first key, with no wait", () =>
+        pressBothKeys(deck, x32),
+      );
     },
   },
   {

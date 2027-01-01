@@ -1,4 +1,5 @@
 import type { OneSpeaker } from "../config/one-speaker";
+import { createQueue } from "../config/queue";
 import type { SpeakerGroups } from "../config/stored-settings";
 import { toMuteState, type MuteState } from "./mute-keys";
 import { parseMicStateSettings, type MicStateSettings } from "./mic-state-settings";
@@ -72,6 +73,15 @@ export function createMicStateKeys(
   oneSpeaker: Pick<OneSpeaker, "read">,
   reportFailure: (failure: MicStateFailure) => void,
 ) {
+  const pressQueues = new Map<string, ReturnType<typeof createQueue>>();
+
+  function pressQueueOf(device: string): ReturnType<typeof createQueue> {
+    const name = clients.nameOf(device);
+    const queue = pressQueues.get(name) ?? createQueue();
+    pressQueues.set(name, queue);
+    return queue;
+  }
+
   async function setGroups({ device, groups }: MicStateSettings): Promise<MicStateResult> {
     const client = clients.get(device);
     if (!client) {
@@ -94,7 +104,9 @@ export function createMicStateKeys(
   return {
     async press(port: KeyPort, settings: unknown): Promise<void> {
       const parsed = parseMicStateSettings(settings);
-      const result = parsed.ok ? await setGroups(parsed.settings) : parsed;
+      const result = parsed.ok
+        ? await pressQueueOf(parsed.settings.device)(() => setGroups(parsed.settings))
+        : parsed;
       if (result.ok) {
         port.showOk();
         return;
