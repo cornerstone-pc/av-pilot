@@ -21,6 +21,14 @@ const keepAll: MicStateSettings = {
   device: "X32",
   groups: ["keep", "keep", "keep", "keep", "keep", "keep"],
 };
+const firstSpeaker: MicStateSettings = {
+  device: "X32",
+  groups: ["unmute", "mute", "mute", "keep", "keep", "keep"],
+};
+const thirdSpeaker: MicStateSettings = {
+  device: "X32",
+  groups: ["mute", "mute", "unmute", "keep", "keep", "keep"],
+};
 const groupNumbers = [1, 2, 3, 4, 5, 6];
 const stuckAddress = "/config/mute/4";
 const speakerGroups = { notInUse: 2, inUse: 3 };
@@ -168,6 +176,70 @@ describe("createMicStateKeys", () => {
     });
 
     expect(activeGroups()).toEqual([3]);
+  });
+
+  it.each([
+    ["the device name", "X32"],
+    ["a stale device name", "Booth X32"],
+  ])("leaves the state of the second of two fast presses with %s", async (_case, device) => {
+    const firstKey = recordCameraKey();
+    const secondKey = recordCameraKey();
+    await Promise.all([
+      keys.press(firstKey.port, firstSpeaker),
+      keys.press(secondKey.port, { ...thirdSpeaker, device }),
+    ]);
+
+    expect(activeGroups()).toEqual([1, 2]);
+    expect([firstKey.marks(), secondKey.marks()]).toEqual([["ok"], ["ok"]]);
+    expect(failures).toEqual([]);
+  });
+
+  it("reads the One Speaker switch at the turn of the press", async () => {
+    const firstPress = keys.press(recordCameraKey().port, muteAll);
+    const secondPress = keys.press(recordCameraKey().port, {
+      device: "X32",
+      groups: ["keep", "unmute", "mute", "keep", "keep", "keep"],
+    });
+    await server.waitForPackets("/config/mute/1", 1);
+    await oneSpeaker.toggle("X32", speakerGroups);
+    await Promise.all([firstPress, secondPress]);
+
+    expect(activeGroups()).toEqual([1, 2, 4, 5, 6]);
+  });
+
+  it("runs a press after a press that gets no answer", async () => {
+    const silent = await openSilentUdpServer();
+    connect(silent.port);
+    const firstKey = recordCameraKey();
+    const secondKey = recordCameraKey();
+    await Promise.all([
+      keys.press(firstKey.port, firstSpeaker),
+      keys.press(secondKey.port, thirdSpeaker),
+    ]);
+    connect(server.port);
+    const thirdKey = recordCameraKey();
+    await keys.press(thirdKey.port, thirdSpeaker);
+    await silent.close();
+
+    expect([firstKey.marks(), secondKey.marks()]).toEqual([["alert"], ["alert"]]);
+    expect(thirdKey.marks()).toEqual(["ok"]);
+    expect(activeGroups()).toEqual([1, 2]);
+  });
+
+  it("does not wait for a press on another console", async () => {
+    const silent = await openSilentUdpServer();
+    const mixer = { kind: "x32", name: "X32", host: "127.0.0.1", port: server.port } as const;
+    x32Clients.setProfiles([mixer, { ...mixer, name: "Monitor X32", port: silent.port }]);
+    const silentKey = recordCameraKey();
+    const key = recordCameraKey();
+    const silentPress = keys.press(silentKey.port, { ...firstSpeaker, device: "Monitor X32" });
+    await keys.press(key.port, thirdSpeaker);
+
+    expect(key.marks()).toEqual(["ok"]);
+    expect(silentKey.marks()).toEqual([]);
+    await silentPress;
+    await silent.close();
+    expect(silentKey.marks()).toEqual(["alert"]);
   });
 
   it("shows the alert when one group does not take the chosen state", async () => {

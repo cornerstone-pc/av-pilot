@@ -13,6 +13,7 @@ The key `One Speaker` is a switch for a Sunday with one mic for the presider and
 - `no-device` shows an alert on a key with no device.
 - `silent-console` shows an alert when the console does not answer.
 - `multi-action` sets the groups on a press of a Multi Action.
+- `fast-presses` ends in the state of the second key after two fast presses.
 - `group-mute-follows` shows the new state on a `Group Mute` key of the same page.
 - `one-speaker-on` moves the unmute of group 2 to group 3 while the switch is on.
 - `one-speaker-off` leaves the step as it is after a second press of the switch.
@@ -40,6 +41,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mic-sta
 - **No device.** Press a key that has no device. Run `bun run verify -- mic-state/no-device`. The host gets `showAlert` and no `showOk`. The fake gets no packet.
 - **Silent console.** Pick a console that does not answer, then press the key. Run `bun run verify -- mic-state/silent-console`. The host gets `showAlert` and no `showOk`. The log of the plugin shows the timeout.
 - **Multi Action.** Put the action in a Multi Action, pick the choices of `set`, and press the Multi Action. Run `bun run verify -- mic-state/multi-action`. The fake gets the packets of `set`, and the host gets `showOk`.
+- **Fast presses.** Pick `Mute` for groups 1 and 2 and `Unmute` for group 3. Add a second `Mic State` key, and pick `Unmute` for group 1 and `Mute` for groups 2 and 3. Press the added key, then the first key, with no wait. Run `bun run verify -- mic-state/fast-presses`. The fake gets each write of the added key before the writes of the first key. Groups 1 and 2 are muted, group 3 is live, and the host gets two `showOk`.
 - **Group Mute follows.** Add a `Group Mute` key for group 2 to the same page, then press the `Mic State` key. Run `bun run verify -- mic-state/group-mute-follows`. The `Group Mute` key gets `setImage` with `muted.png`.
 - **One Speaker on.** Pick `Unmute` for group 2 and `Mute` for group 3. Add a `One Speaker` key and press it, then press the `Mic State` key. Run `bun run verify -- mic-state/one-speaker-on`. The switch key gets `setImage` with `on.png`, and its press sends no write. The fake then gets `/config/mute/2` with int 1 and `/3` with int 0.
 - **One Speaker off.** Do the same, but press the `One Speaker` key two times. Run `bun run verify -- mic-state/one-speaker-off`. The switch key gets `setImage` with `off.png`. Group 3 is muted at the fake, and group 2 is live.
@@ -57,6 +59,7 @@ Preconditions: `bun run verify -- doctor` passes. Run `bun run verify -- mic-sta
 - The switch has no effect on `Group Mute` and `Channel Mute`.
 - One X32 has one switch and one pair of groups. Each `One Speaker` key of that X32 shows the same switch.
 - A change of the groups in the panel with the switch on applies at the next `Mic State` press. A press with the same group in both rows shows an alert.
+- A press waits for the press before it on the same X32. With a console that does not answer, each press in the line takes up to 1 s.
 - The silent console keeps no packet log, so `silent-console-packets.jsonl` is empty.
 
 ### Unverified until a test in the real Stream Deck app
